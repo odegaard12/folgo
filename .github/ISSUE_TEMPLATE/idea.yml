@@ -1,0 +1,8 @@
+name: Una idea
+description: Algo que te gustaría ver en Folgo
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: {label: Qué te gustaría poder hacer, description: Mejor el para qué que el cómo}
+    validations: {required: true}

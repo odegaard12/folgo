@@ -212,9 +212,9 @@ TCX_DEPORTE = {"Running": "Run", "Biking": "Ride", "Walking": "Walk", "Hiking": 
 
 
 def de_tcx(b):
+    T = lambda e, r: _num(e.findtext(r))
     for a in _xml(b).iter("Activity"):
         vueltas = a.findall("Lap")
-        T = lambda e, r: _num(e.findtext(r))
         puntos = []
         for p in a.iter("Trackpoint"):
             v = next((_num(x.text) for x in p.iter("Speed")), None)
@@ -226,7 +226,7 @@ def de_tcx(b):
                     if x), None)
         if not ini:
             continue
-        S = lambda r: sum(T(v, r) or 0 for v in vueltas) or None
+        S = lambda r, vueltas=vueltas: sum(T(v, r) or 0 for v in vueltas) or None
         fc = [(T(v, "AverageHeartRateBpm/Value"), T(v, "TotalTimeSeconds")) for v in vueltas]
         fc = [(p, t) for p, t in fc if p and t]
         yield _actividad(ini, TCX_DEPORTE.get(a.get("Sport"), "Workout"), puntos, seg=S("TotalTimeSeconds"),

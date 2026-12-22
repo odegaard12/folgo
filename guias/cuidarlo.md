@@ -1,0 +1,26 @@
+# Actualizar, copiar y recuperar
+
+| Para | Orden |
+|---|---|
+| Actualizar | `docker compose pull && docker compose up -d` |
+| Hacer una copia | `docker compose exec folgo python -m folgo copia` y `docker compose cp folgo:/datos/copia.db .` |
+| Cambiar la contraseña | `docker compose exec folgo python -m folgo contrasena` |
+| Quitar el segundo factor si pierdes el móvil | `docker compose exec folgo python -m folgo quitar-codigo` |
+| Ver qué pasa | `docker compose logs folgo` |
+
+La copia lleva tus datos de salud y las claves que hayas conectado: guárdala como guardarías una contraseña.
+
+En [`.env.ejemplo`](../.env.ejemplo) están todas las opciones, como entrar con GitHub, la zona horaria o dejar las claves fijas en el servidor. Lo que pongas ahí manda sobre lo que se conecte desde la web.
+
+## Si vienes de la 1.0
+
+Tus datos estaban en la carpeta `datos/` y ahora van en un volumen de Docker. Para seguir con la carpeta, crea `docker-compose.override.yml` con `services: {folgo: {volumes: ["./datos:/datos"]}}`.
+
+## Recuperar una copia
+
+```sh
+docker compose stop folgo
+docker compose cp copia.db folgo:/datos/folgo.db
+docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint sh folgo -c "rm -f /datos/folgo.db-wal /datos/folgo.db-shm; chown 1000:1000 /datos/folgo.db"
+docker compose up -d
+```

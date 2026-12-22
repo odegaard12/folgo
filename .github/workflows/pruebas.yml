@@ -1,13 +1,34 @@
 name: pruebas
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
-  pruebas:
+  codigo:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: {python-version: "3.13"}
-      - run: pip install -r requisitos.txt httpx pytest
+      - run: pip install -r requisitos.txt httpx pytest ruff
+      - run: ruff check --select E9,F,B --ignore B905 folgo pruebas
       - run: python -m pytest -q pruebas
+      - run: for f in folgo/web/js/*.js folgo/web/*.js docs/*.js; do node --check --input-type=module < "$f"; done
+  contenedor:            # lo mismo que hace quien lo instala por primera vez
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d --build
+      - run: timeout 60 sh -c 'until [ "$(curl -s localhost:8080/salud)" = bien ]; do sleep 1; done'
+      - run: docker compose logs folgo | grep "Código de instalación"
+      - run: test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/datos)" = 401
+      - run: docker compose exec -T folgo python -m folgo copia && docker compose cp folgo:/datos/copia.db .
+      - name: recuperar la copia como dice la guía
+        run: |
+          docker compose stop folgo
+          docker compose cp copia.db folgo:/datos/folgo.db
+          docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint sh folgo -c "rm -f /datos/folgo.db-wal /datos/folgo.db-shm; chown 1000:1000 /datos/folgo.db"
+          docker compose up -d
+          timeout 60 sh -c 'until [ "$(curl -s localhost:8080/salud)" = bien ]; do sleep 1; done'

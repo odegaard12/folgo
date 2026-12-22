@@ -1,0 +1,21 @@
+name: Algo no funciona
+description: Un error, un dato mal o algo que se ve roto
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: No pegues claves, rutas ni datos de salud. Borra las direcciones y los nombres de las capturas.
+  - type: textarea
+    id: que
+    attributes: {label: Qué ha pasado, description: Qué hiciste, qué esperabas y qué salió}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Versión de Folgo, placeholder: 1.1.1}
+    validations: {required: true}
+  - type: input
+    id: donde
+    attributes: {label: Dónde, placeholder: "Raspberry Pi 4, Chrome en Android"}
+  - type: textarea
+    id: registro
+    attributes: {label: Registro, description: Las últimas líneas de «docker compose logs folgo», render: text}

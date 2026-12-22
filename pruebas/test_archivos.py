@@ -221,9 +221,9 @@ class Archivos(unittest.TestCase):
         casos = {"a.zip": b.getvalue(), "utf16.gpx": GPX.encode("utf-16"),
                  "linea.csv": '"' + "x" * (archivos.MAX_LINEA + 5),
                  "x_sleepdata.json": "[" + "[]," * (archivos.MAX_JSON // 3) + "[]]"}
-        for nombre, datos in casos.items():
+        for nombre, contenido in casos.items():
             with self.subTest(nombre), self.assertRaises(archivos.NoSirve):
-                self.importa(nombre, datos)
+                self.importa(nombre, contenido)
         with mock.patch.object(archivos, "MAX_PUNTOS", 20), self.assertRaises(archivos.NoSirve):
             self.importa("a.fit", hacer_fit())
         with mock.patch.object(archivos, "MAX_INDICE", 10), self.assertRaises(archivos.NoSirve):
