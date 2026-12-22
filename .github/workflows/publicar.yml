@@ -37,8 +37,6 @@ jobs:
   web:                    # con cada cambio en main
     if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
-    permissions: {contents: read, pages: write, id-token: write}
-    environment: {name: github-pages, url: "${{ steps.sale.outputs.page_url }}"}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -47,5 +45,11 @@ jobs:
       - run: cp -r docs sitio && python -m folgo demo-web sitio/demo
       - uses: actions/upload-pages-artifact@v4
         with: {path: sitio}
+  publica:                # aparte: si falla, se repite sin volver a subir la web
+    needs: web
+    runs-on: ubuntu-latest
+    permissions: {pages: write, id-token: write}
+    environment: {name: github-pages, url: "${{ steps.sale.outputs.page_url }}"}
+    steps:
       - id: sale
         uses: actions/deploy-pages@v4
