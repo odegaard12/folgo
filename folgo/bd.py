@@ -17,12 +17,14 @@ CREATE TABLE IF NOT EXISTS actividad(
   desnivel REAL, kcal INTEGER, pulso INTEGER, pulso_max INTEGER, carga REAL, traza TEXT,
   origenes TEXT NOT NULL, dudas TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS correccion(fuente TEXT, id TEXT, cambios TEXT NOT NULL, PRIMARY KEY(fuente, id));
-CREATE TABLE IF NOT EXISTS detalle(fuente TEXT, id TEXT, resumen TEXT, series TEXT, PRIMARY KEY(fuente, id));
+CREATE TABLE IF NOT EXISTS detalle(fuente TEXT, id TEXT, resumen TEXT, series TEXT, latidos TEXT,
+  PRIMARY KEY(fuente, id));
 CREATE TABLE IF NOT EXISTS bienestar(
   dia TEXT PRIMARY KEY, sueno INTEGER, ligero INTEGER, profundo INTEGER, rem INTEGER, reposo INTEGER,
   hrv REAL, pasos INTEGER, peso REAL, fondo REAL, fatiga REAL);
 CREATE TABLE IF NOT EXISTS fuerza(
-  sesion TEXT, dia TEXT, ejercicio TEXT, peso REAL, reps INTEGER, volumen REAL, PRIMARY KEY(sesion, ejercicio));
+  sesion TEXT, dia TEXT, ejercicio TEXT, peso REAL, reps INTEGER, volumen REAL,
+  seg INTEGER, series TEXT, PRIMARY KEY(sesion, ejercicio));
 CREATE TABLE IF NOT EXISTS ajuste(clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sesion(
   huella TEXT PRIMARY KEY, creada INTEGER, vista INTEGER, caduca INTEGER, metodo TEXT, aparato TEXT);
@@ -44,11 +46,26 @@ def abrir():
         c.close()
 
 
+def copia():
+    """Copia entera y coherente aunque Folgo esté funcionando. Lleva las claves guardadas y los datos: a buen recaudo."""
+    d = config.DATOS / "copia.db"
+    d.unlink(missing_ok=True)
+    with abrir() as c:
+        c.execute("VACUUM INTO ?", (str(d),))
+    d.chmod(0o600)
+    return d
+
+
 def preparar():
     os.umask(0o077)  # la base guarda datos de salud y el permiso de Strava
     with abrir() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(ESQUEMA)
+        if "latidos" not in [r["name"] for r in c.execute("PRAGMA table_info(detalle)")]:  # bases de la 1.0
+            c.execute("ALTER TABLE detalle ADD COLUMN latidos TEXT")
+            c.execute("ALTER TABLE fuerza ADD COLUMN seg INTEGER")
+            c.execute("ALTER TABLE fuerza ADD COLUMN series TEXT")
+            c.execute("DELETE FROM ajuste WHERE clave='estado'")   # obliga a una pasada entera, que rellena lo nuevo
 
 
 def leer(clave, defecto=None):

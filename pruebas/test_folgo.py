@@ -129,6 +129,14 @@ class Acceso(unittest.TestCase):
         self.c.cookies.update(vieja)
         self.assertEqual(self.c.get("/api/datos").status_code, 401, "la sesión cerrada no revive")
 
+    def test_salud_por_ip_y_nada_mas(self):
+        h = {"host": "10.0.0.5:8091"}
+        r = self.c.get("/salud", headers=h)
+        self.assertEqual((r.status_code, r.text), (200, "bien"))
+        for ruta in ("/", "/acceso", "/api/datos", "/salud/", "/salud/../api/datos"):
+            self.assertEqual(self.c.get(ruta, headers=h).status_code, 400, ruta)
+        self.assertEqual(self.c.post("/salud", headers={**h, **self.O}).status_code, 400)
+
     def test_otro_origen(self):
         self.entrar()
         for h in ({}, {"origin": "https://malo.example"}, {"origin": "null"}):
@@ -203,3 +211,151 @@ class Acceso(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Novedades11(unittest.TestCase):
+    def setUp(self):
+        with bd.abrir() as c:
+            for t in ("origen", "detalle", "fuerza", "actividad", "correccion", "ajuste"):
+                c.execute(f"DELETE FROM {t}")
+
+    def test_hevy_guarda_lo_que_va_sin_peso_y_lo_que_se_borra(self):
+        from folgo.fuentes import hevy
+        s = lambda **k: {"type": "normal", **k}
+        dos = [{"id": "h1", "start_time": "2026-05-01T09:00:00Z", "exercises": [
+            {"title": "Curl", "sets": [s(weight_kg=35, reps=10), s(weight_kg=35, reps=8)]},
+            {"title": "Plancha", "sets": [s(duration_seconds=40), s(duration_seconds=60)]},
+            {"title": "Vacío", "sets": [s()]}]}]
+        bd.guardar_origen([f("strava", "1", "11:00:00", "WeightTraining", km=None)])
+        with mock.patch.object(hevy, "pedir", lambda *a, **k: ({"workouts": dos, "page_count": 1}, {})):
+            hevy.sincronizar()
+            unir.recalcular()
+            from folgo import datos
+            self.assertEqual(datos.detalle("strava-1")["ejercicios"],
+                             [["Curl", [[35, 10, 0], [35, 8, 0]]], ["Plancha", [[0, 0, 40], [0, 0, 60]]]])
+            del dos[0]["exercises"][0]
+            hevy.sincronizar()
+        with bd.abrir() as c:
+            self.assertEqual([tuple(r) for r in c.execute("SELECT ejercicio,seg FROM fuerza")], [("Plancha", 60)])
+
+    def test_zonas_y_rutas_repetidas(self):
+        from folgo import datos
+        from folgo.fuentes.archivos import codificar
+        ida = [(40 + i / 1000, -3 + (i % 3) / 2000) for i in range(40)]
+        otra = [(40 + (i % 3) / 2000, -3 + i / 1000) for i in range(40)]
+        cerca = [(a + .0002, b) for a, b in ida]
+        bd.guardar_origen([f("strava", "1", "08:00:00", traza=codificar(ida), pulso=150, pulso_max=200),
+                           f("strava", "2", "12:00:00", traza=codificar(cerca[::-1])),
+                           f("strava", "3", "16:00:00", traza=codificar(otra))])
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series) VALUES('strava','1',?)",
+                      (json.dumps({"time": [0, 60, 120, 1000, 1010], "heartrate": [100, 100, 170, 170, 190]}),))
+        unir.recalcular()
+        a = next(x for x in datos.todo()["acts"] if x["id"] == "strava-1")
+        self.assertEqual(a["z"], [60, 0, 0, 60, 10], "la pausa de 880 s no cuenta")
+        self.assertEqual([v[0] for v in datos.detalle("strava-1")["veces"]], ["strava-1", "strava-2"], "ida y vuelta, no la otra")
+
+    def test_strava_pide_solo_las_series_que_faltan(self):
+        bd.guardar_origen([f("strava", "1", "08:00:00", pulso=150), f("strava", "2", "12:00:00", pulso=150), f("strava", "3", "16:00:00")])
+        unir.recalcular()
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series) VALUES('strava','1','{}')")
+        with mock.patch.object(strava, "_get", return_value=({"time": {"data": [0, 5]}, "heartrate": {"data": [90, 91]}}, False)) as g:
+            strava._series_que_faltan("x")
+            strava._series_que_faltan("x")
+        self.assertEqual([k.args[1] for k in g.call_args_list], ["/activities/2/streams"])
+
+    def test_una_base_de_la_1_0_se_actualiza_sin_perder_nada(self):
+        import sqlite3, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, mock.patch.object(config, "DATOS", Path(d)):
+            c = sqlite3.connect(Path(d) / "folgo.db")
+            c.executescript("CREATE TABLE detalle(fuente TEXT,id TEXT,resumen TEXT,series TEXT,PRIMARY KEY(fuente,id));"
+                            "CREATE TABLE fuerza(sesion TEXT,dia TEXT,ejercicio TEXT,peso REAL,reps INTEGER,volumen REAL,PRIMARY KEY(sesion,ejercicio));"
+                            "INSERT INTO fuerza VALUES('a','2026-01-01','Curl',10,8,80);")
+            c.close()
+            bd.preparar()
+            bd.preparar()
+            with bd.abrir() as c:
+                self.assertEqual(tuple(c.execute("SELECT ejercicio,peso,series FROM fuerza").fetchone()), ("Curl", 10, None))
+
+
+class PrimerArranque(unittest.TestCase):
+    O = {"origin": "http://localhost:8080"}
+
+    def setUp(self):
+        with bd.abrir() as c:
+            for t in ("intento", "sesion", "ajuste"):
+                c.execute(f"DELETE FROM {t}")
+        self.gh = mock.patch.object(config, "GITHUB_ID", "")
+        self.gh.start()
+        self.addCleanup(self.gh.stop)
+        self.c = TestClient(app.crear(), base_url="http://localhost:8080", follow_redirects=False)
+
+    def poner(self, codigo, clave=CLAVE):
+        return self.c.post("/acceso/primera", json={"codigo": codigo, "clave": clave}, headers=self.O).status_code
+
+    def test_solo_quien_ve_la_consola_pone_la_primera_clave(self):
+        cod = acceso.codigo_inicial()
+        self.assertTrue(self.c.get("/acceso/opciones").json()["estrenar"])
+        self.assertNotIn(cod, self.c.get("/acceso/opciones").text)
+        self.assertEqual(self.poner("AAAA-AAAA-AAAA"), 403)
+        self.assertEqual(self.poner(""), 403)
+        self.assertEqual(self.poner(cod, "corta"), 400)
+        self.assertEqual(self.poner(cod.lower().replace("-", " ")), 200)
+        self.assertEqual(self.c.get("/api/datos").status_code, 200, "entra directamente")
+        self.assertEqual(self.poner(cod, "otra-clave-distinta"), 403, "no vale dos veces")
+        self.assertTrue(acceso.clave_bien(CLAVE))
+
+    def test_con_clave_puesta_el_codigo_no_sirve(self):
+        cod = acceso.codigo_inicial()
+        acceso.poner_clave(CLAVE)
+        self.assertEqual(self.poner(cod, "otra-clave-distinta"), 403)
+        self.assertTrue(acceso.clave_bien(CLAVE))
+
+    def test_el_codigo_no_se_adivina_a_fuerza_de_probar(self):
+        acceso.codigo_inicial()
+        self.assertEqual([self.poner("X" * 12) for _ in range(6)][-1], 429)
+
+    def test_conectar_una_fuente_desde_la_web(self):
+        from folgo import conexiones
+        from folgo.fuentes import SinPermiso
+        self.addCleanup(conexiones.aplicar)
+        self.addCleanup(bd.guardar, "claves", None)
+        poner = lambda f, v: self.c.post("/api/conectar", json={"fuente": f, "valores": v}, headers=self.O)
+        self.assertEqual(poner("intervals", {"clave": "abc"}).status_code, 401)
+        self.assertEqual(self.poner(acceso.codigo_inicial()), 200)
+        with mock.patch.object(intervals, "pedir", side_effect=SinPermiso("401")):
+            self.assertIn("no vale", poner("intervals", {"clave": "clave-secreta-1"}).json()["error"])
+        self.assertEqual(config.INTERVALS_CLAVE, "")
+        with mock.patch.object(intervals, "pedir", return_value=({}, {})):
+            self.assertEqual(poner("intervals", {"clave": " clave-secreta-1 "}).status_code, 200)
+        self.assertEqual(config.INTERVALS_CLAVE, "clave-secreta-1")
+        self.assertEqual(poner("strava", {"id": "12", "secreto": "corto"}).status_code, 400)
+        self.assertEqual(poner("strava", {"id": "12", "secreto": "a" * 40}).status_code, 200)
+        self.assertEqual(poner("otra", {"clave": "x"}).status_code, 400)
+        t = self.c.get("/api/datos")
+        self.assertEqual(t.json()["conexiones"], {"strava": "web", "intervals": "web", "hevy": None})
+        self.assertNotIn("clave-secreta-1", t.text)
+        self.assertNotIn("a" * 40, t.text)
+        self.assertEqual(poner("intervals", None).status_code, 200)
+        self.assertEqual(config.INTERVALS_CLAVE, "")
+
+    def test_lo_del_env_manda(self):
+        from folgo import conexiones
+        with mock.patch.object(conexiones, "DEL_SERVIDOR", {"hevy"}), mock.patch.object(config, "HEVY_CLAVE", "del-env"):
+            with self.assertRaises(conexiones.NoVale):
+                conexiones.guardar("hevy", {"clave": "otra"})
+            conexiones.aplicar()
+            self.assertEqual(config.HEVY_CLAVE, "del-env")
+
+    def test_la_copia_se_puede_abrir(self):
+        bd.guardar("prueba", {"a": 1})
+        bd.copia()
+        import sqlite3
+        d = bd.copia()
+        c = sqlite3.connect(d)
+        self.assertEqual(c.execute("SELECT valor FROM ajuste WHERE clave='prueba'").fetchone()[0], '{"a": 1}')
+        c.close()
+        bd.guardar("prueba", None)
+        d.unlink()

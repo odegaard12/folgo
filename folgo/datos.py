@@ -3,11 +3,12 @@ import json
 
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
-from .fuentes import Limite, SinPermiso, intervals, strava
+from .fuentes import Limite, SinPermiso, intervals, reducir, strava
+from .rutas import parecidas
 
 METAS = {"horas": 6, "dias": 4, "fuerza": 2, "correr": 60, "sueno": 7.5}
 MEDIDAS = ["400m", "1K", "1 mile", "5K", "10K", "15K", "Half-Marathon", "Marathon"]
-MAX_PUNTOS = 1200
+ZONAS = (.6, .7, .8, .9)      # partes del pulso máximo que separan las cinco zonas
 
 
 def _carga(a, reposo, maximo):
@@ -26,9 +27,11 @@ def todo():
     with bd.abrir() as c:
         filas = [dict(r) for r in c.execute("SELECT * FROM actividad ORDER BY inicio")]
         bien = [dict(r) for r in c.execute("SELECT * FROM bienestar ORDER BY dia")]
-        fuerza = [list(r) for r in c.execute("SELECT dia,ejercicio,peso,reps,volumen FROM fuerza ORDER BY dia")]
+        fuerza = [list(r) for r in c.execute("SELECT dia,ejercicio,peso,reps,volumen,seg FROM fuerza ORDER BY dia")]
         resumenes = {r[0]: json.loads(r[1]) for r in c.execute(
             "SELECT id,resumen FROM detalle WHERE fuente='strava' AND resumen IS NOT NULL")}
+        latidos = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
+            "SELECT fuente,id,latidos FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
         registros = dict(c.execute("SELECT fuente,COUNT(*) FROM origen GROUP BY fuente").fetchall())
     rep = sorted(b["reposo"] for b in bien if b["reposo"])
     maxs = sorted(a["pulso_max"] for a in filas if a["pulso_max"] and a["pulso_max"] < 215)
@@ -41,6 +44,8 @@ def todo():
                      "n": a["nombre"] or "", "m": a["seg"] or 0, "km": a["km"] or 0, "d": round(a["desnivel"] or 0),
                      "c": a["kcal"] or 0, "p": a["pulso"] or 0, "x": a["pulso_max"] or 0,
                      "l": _carga(a, reposo, maximo), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
+        if lat := next((latidos[k] for k in map(tuple, o) if k in latidos), None):
+            acts[-1]["z"] = _zonas(lat, maximo)
         if familia(a["deporte"]) == "correr":
             for f, i in o:
                 for nombre, _, seg in resumenes.get(i, {}).get("esfuerzos", []) if f == "strava" else []:
@@ -67,10 +72,12 @@ def ocultas():
             "ORDER BY o.inicio DESC") if json.loads(r["cambios"]).keys() & {"oculta", "aparte", "descarta", "incluida"}]
 
 
-def _reducir(s):
-    n = max((len(v) for v in s.values()), default=0)
-    paso = max(1, -(-n // MAX_PUNTOS))
-    return {k: v[::paso] for k, v in s.items() if len(v) == n}
+def _zonas(latidos, maximo):
+    """Segundos en cada zona, a partir de los segundos que se pasó en cada pulsación."""
+    z = [0] * 5
+    for ppm, seg in latidos.items():
+        z[sum(int(ppm) >= q * maximo for q in ZONAS)] += seg
+    return z
 
 
 def detalle(i):
@@ -82,6 +89,14 @@ def detalle(i):
         filas = [dict(c.execute("SELECT * FROM origen WHERE fuente=? AND id=?", (f, x)).fetchone()) for f, x in origenes]
         guardado = {(f, x): c.execute("SELECT resumen,series FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
                     for f, x in origenes}
+        veces = parecidas(c, a)
+        ejercicios = []
+        if familia(a["deporte"]) == "fuerza":  # Hevy no dice a qué actividad pertenece: va con la más larga de ese día
+            del_dia = [r for r in c.execute("SELECT id,deporte,seg FROM actividad WHERE substr(inicio,1,10)=?", (a["inicio"][:10],))
+                       if familia(r["deporte"]) == "fuerza"]
+            if max(del_dia, key=lambda r: r["seg"] or 0)["id"] == i:
+                ejercicios = [[r[0], json.loads(r[1])] for r in c.execute(
+                    "SELECT ejercicio,series FROM fuerza WHERE dia=? AND series IS NOT NULL ORDER BY rowid", (a["inicio"][:10],))]
     series, parciales, aviso = None, [], None
     for g in guardado.values():          # lo guardado va antes que gastar consultas
         if g and g["resumen"]:
@@ -95,7 +110,7 @@ def detalle(i):
         if not fuente or not fuente.activa():
             continue
         try:
-            series = _reducir(fuente.series(x))
+            series = reducir(fuente.series(x))
         except Limite:
             aviso = "Strava pide esperar unos minutos para dar el detalle."
         except (SinPermiso, RuntimeError, OSError, ValueError):
@@ -106,5 +121,5 @@ def detalle(i):
                           "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series", (f, x, json.dumps(series)))
     for o in filas:
         o["traza"] = bool(o["traza"])
-    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas,
+    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios,
             "aviso": None if series else aviso}

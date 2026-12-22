@@ -11,8 +11,8 @@ input{width:100%;height:48px;padding:0 14px;font:inherit;color:inherit;backgroun
 #codigo{font-variant-numeric:tabular-nums;letter-spacing:.2em}
 button,#github{display:block;width:100%;height:48px;line-height:46px;text-align:center;font:inherit;line-height:46px;font-weight:600;border-radius:10px;border:1px solid var(--tinta);cursor:pointer;text-decoration:none}
 button{background:var(--tinta);color:var(--fondo)}button:disabled{opacity:.55;cursor:default}#github{color:var(--tinta);border-color:var(--linea);margin-top:12px}
-.ver{position:relative}.ver input{padding-right:88px}#ver{position:absolute;inset:0 0 0 auto;width:auto;padding:0 16px;border:0;background:none;color:var(--apagado);font-size:14px;font-weight:560}
+.ver{position:relative}.ver input{padding-right:88px}.ver button{position:absolute;inset:0 0 0 auto;width:auto;padding:0 16px;border:0;background:none;color:var(--apagado);font-size:14px;font-weight:560}
 :focus-visible{outline:2px solid #338ced;outline-offset:2px}
-#error{min-height:24px;margin:10px 0;color:var(--mal);font-size:14px}#falta{color:var(--apagado)}code{color:var(--tinta)}
-@media(max-width:760px){main{grid-template-columns:1fr;align-content:center;gap:12px}#aro{justify-self:center;max-width:230px}main>div{justify-self:center}h1{text-align:center;margin-bottom:12px}}
+.error{min-height:24px;margin:10px 0;color:var(--mal);font-size:14px}#p p:not(.error){margin:0}#p p.pista{font-size:14px;line-height:1.45;color:var(--apagado);margin-top:8px}#inicial{text-transform:uppercase;letter-spacing:.06em}code{color:var(--tinta)}
+@media(max-width:760px){main{grid-template-columns:1fr;align-content:center;gap:12px}#aro{justify-self:center;max-width:230px}main>div{justify-self:center}h1{text-align:center;margin-bottom:12px}main:has(#p:not([hidden])) #aro{max-width:150px}}
 @media(prefers-reduced-motion:no-preference){#aro{animation:gira 240s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}}

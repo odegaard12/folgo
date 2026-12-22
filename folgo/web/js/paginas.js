@@ -1,8 +1,9 @@
-import { h, pon, $, $$, api, num, iso, HOY, NHOY, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, guardado, recordar, globo } from './util.js';
+import { h, pon, $, $$, api, num, iso, HOY, NHOY, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, guardado, recordar, globo, plural } from './util.js';
 import { bloque, chispa, suaviza, graf, leyenda } from './graficas.js';
 import { roda } from './roda.js';
 import { Mapa, decodificar, aMundo } from './mapa.js';
 import { abrir } from './ficha.js';
+import { verAnio } from './anio.js';
 
 export let D;
 export const usar = d => { D = d; D.porId = new Map(D.acts.map(a => [a.id, a])); D.bien = new Map(D.bienestar.map(b => [b.dia, b])) };
@@ -36,9 +37,11 @@ function consejo() {
   if (k >= 0) { p += rel < -.3 ? -2 : rel < -.12 ? -1 : rel > .08 ? 1 : 0; r.push(['Forma', (forma_ > 0 ? '+' : '') + nf(forma_), rel < -.3 ? 'muy cargado' : rel < -.12 ? 'cargado' : rel > .08 ? 'fresco' : 'en equilibrio']) }
   if (an) { const d = an - msu; p += an < 21600 ? -1 : d > 1800 ? 1 : 0; r.push(['Sueño', hm(an), Math.abs(d) < 900 ? 'como siempre' : `${hm(Math.abs(d))} ${d > 0 ? 'más' : 'menos'} de lo normal`]) }
   if (b60.length > 14 && v7) { p += v7 < m60 - sd ? -1 : v7 > m60 + sd / 2 ? 1 : 0; r.push(['HRV, 7 días', nf(v7) + ' ms', v7 < m60 - sd ? 'por debajo de tu rango' : v7 > m60 + sd / 2 ? 'alta para ti' : 'en tu rango']) }
+  const poco = NHOY - num(D.acts[0].t) < 14 || D.acts.filter(a => num(a.t) > NHOY - 42).length < 5; if (poco) r.shift();
   p += seg >= 5 ? -2 : seg >= 3 ? -1 : 0; r.push(['Seguidos', `${seg} ${seg === 1 ? 'día' : 'días'}`, seg >= 3 ? 'el cuerpo agradece un descanso' : seg ? 'sin problema' : 'ayer descansaste']);
   const gim = D.acts.findLast(a => a.f === 'fuerza'); if (gim) { const d = NHOY - num(gim.t); r.push(['Fuerza', d ? `hace ${d} ${d === 1 ? 'día' : 'días'}` : 'hoy', d > 5 ? 'ya toca' : 'al día']) }
   const t = hoy.length ? ['Hoy ya has cumplido', `${hoy.length === 1 ? hoy[0].n || dep(hoy[0].s) : hoy.length + ' actividades'}, ${hm(suma(hoy, a => a.m))}. Ahora toca recuperar.`]
+    : poco ? ['Hoy, a tu ritmo', 'Folgo todavía te está conociendo. Con un par de semanas de entrenos empezará a aconsejarte.']
     : p <= -3 ? ['Hoy, descansa', 'Llevas mucha carga encima. Parar hoy te hace mejorar más que entrenar.'] : p < 0 ? ['Hoy, algo suave', 'Un paseo, movilidad o un rodaje tranquilo. Deja lo duro para cuando el cuerpo esté más fresco.']
       : p >= 2 ? ['Hoy, a por todas', 'Has recuperado bien y tienes buena forma. Buen día para series, partido o tirada larga.'] : ['Hoy, entreno normal', 'Nada te frena. Haz lo que tenías pensado, sin forzar de más.'];
   return { t, r };
@@ -53,7 +56,7 @@ export function hoy(m) {
 <section class="dos"><div><div class="cab"><h2>Esta semana</h2><span class="gris">${sem.length ? `${hm(suma(sem, a => a.m))} en ${sem.length} ${sem.length === 1 ? 'actividad' : 'actividades'}` : 'aún sin actividades'}</span></div><div class="semana">${SEM.map((d, i) => { const l = sem.filter(a => num(a.t) === L0 + i); return h`<div class="${L0 + i === NHOY ? 'hoy' : ''}"><div class="col">${l.map(a => h`<button data-abre="${a.id}" style="height:${a.m / tope * 110}px;background:var(--${a.f})" aria-label="${a.n}, ${hm(a.m)}" title="${a.n || dep(a.s)} · ${hm(a.m)}"></button>`)}</div><span>${d}</span><span>${l.length ? hm(suma(l, a => a.m)) : ''}</span></div>` })}</div></div>
 <div><div class="cab"><h2>Objetivos</h2><a class="gris" href="#datos">Cambiar</a></div><ul class="metas">${metas.map(([n, v, o, f]) => h`<li><span>${n}</span><div class="barra"><i style="width:${Math.min(100, v / o * 100)}%"></i></div><span><b>${f(v)}</b> de ${f(o)}</span></li>`)}</ul></div></section>
 <section><div class="cab"><h2>Lo último</h2><a class="gris" href="#actividades">Ver todas</a></div>${listado(D.acts.slice(-7).reverse())}</section>`);
-  roda($('.roda', m), D.acts, abrir);
+  roda($('.roda', m), D.acts, abrir, y => verAnio(D, y, rutas));
 }
 
 const COLS = [['t', 'Fecha'], ['n', 'Actividad'], ['m', 'Tiempo'], ['km', 'Distancia'], ['v', 'Ritmo'], ['p', 'Pulso'], ['c', 'Kcal'], ['l', 'Carga']];
@@ -76,16 +79,17 @@ export function actividades(m, desde) {
 }
 
 let RUTAS; export const olvidaRutas = () => { RUTAS = null };
+const rutas = async () => RUTAS ||= (await api('/api/rutas')).map(([id, t]) => { const a = D.porId.get(id); return a && { a, id, f: a.f, pts: aMundo(decodificar(t)) } }).filter(r => r && r.pts.length > 1);
 export async function mapa(m) {
   pon(m, h`<section><div class="cab"><h1>Mapa</h1><span class="gris" id="mres" role="status">Cargando rutas</span></div><div class="buscar"><div class="chips" id="mfam"></div>${modos('Vista', ['Rutas', 'Calor'], est.calor ? 'Calor' : 'Rutas')}<button class="boton" id="todo">Ver todo el mundo</button></div><div class="grande" id="elmapa"></div><div class="tiempo"><button class="boton" id="play">Reproducir</button><input type="range" id="hasta" min="0" aria-label="Hasta qué fecha se ven las rutas"><output id="hf"></output></div></section>`);
-  RUTAS ||= (await api('/api/rutas')).map(([id, t]) => { const a = D.porId.get(id); return a && { a, id, f: a.f, pts: aMundo(decodificar(t)) } }).filter(r => r && r.pts.length > 1);
+  await rutas();
   if (!$('#elmapa')) return;
   if (!RUTAS.length) { $('#mres').textContent = 'Aún no hay rutas con GPS'; return }
   const M = new Mapa($('#elmapa'), { alElegir: r => { $('.elegida', m)?.remove(); if (r) $('#elmapa').insertAdjacentHTML('beforeend', String(h`<button class="elegida" data-abre="${r.id}"><b>${r.a.n || dep(r.a.s)}</b><span>${fecha(r.a.t)} · ${nf(r.a.km, 1)} km · ${ritmo(r.a)}</span></button>`)) } });
   const n0 = num(RUTAS[0].a.t), ra = $('#hasta'); ra.max = NHOY - n0; ra.value = ra.max; let fam = null, cron;
   const pinta = enc => {
     const lim = n0 + +ra.value, l = RUTAS.filter(r => (!fam || r.f === fam) && num(r.a.t) <= lim); M.rutas = l; M.calor = !!est.calor; M.sel = null; $('.elegida', m)?.remove();
-    $('#hf').textContent = 'hasta el ' + fecha(iso(lim)); $('#mres').textContent = `${nf(l.length)} rutas · ${nf(suma(l, r => r.a.km))} km`;
+    $('#hf').textContent = 'hasta el ' + fecha(iso(lim)); $('#mres').textContent = `${plural(l.length, 'ruta', 'rutas')} · ${nf(suma(l, r => r.a.km))} km`;
     pon('#mfam', Object.keys(FAM).filter(f => RUTAS.some(r => r.f === f)).map(f => h`<button data-fam="${f}" aria-pressed="${fam === f}"><i style="background:var(--${f})"></i>${FAM[f]}</button>`)); enc ? M.encuadra(l, enc) : M.pinta();
   };
   const para = () => { clearInterval(cron); cron = 0; const b = $('#play'); if (b) b.textContent = 'Reproducir' };
@@ -96,6 +100,7 @@ export async function mapa(m) {
   alModo($('.buscar', m), (_, v) => { est.calor = v === 'Calor'; guarda(); $$('[data-modo] button', m).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); pinta() });
 }
 
+const ZON = ['Muy suave', 'Suave', 'Medio', 'Fuerte', 'Máximo'];
 const MED = { horas: ['Horas', a => a.m / 3600, x => nf(x, 1) + ' h'], km: ['Kilómetros', a => a.km, x => nf(x, 1) + ' km'], carga: ['Carga', a => a.l, x => nf(x)], veces: ['Veces', () => 1, x => nf(x)] };
 export function tendencias(m, ir) {
   const pinta = () => {
@@ -105,12 +110,16 @@ export function tendencias(m, ir) {
     const fo = forma(), i0 = Math.max(0, fo.x.indexOf(d0));
     pon(m, h`<section><div class="cab"><h1>Tendencias</h1>${modos('Rango', Object.keys(RANGOS), est.rango)}</div><div class="cab"><h2>Volumen por ${largo ? 'mes' : 'semana'}</h2>${modos('Medida', Object.values(MED).map(q => q[0]), MED[est.medida][0])}</div><div id="vol"></div><p class="nota">Pulsa una barra para ver sus actividades.</p></section>
 <section><div class="cab"><h2>Forma</h2><p>El fondo es lo que has construido en seis semanas; la fatiga, lo de la última. Si la fatiga va muy por encima, toca aflojar.</p></div><div id="forma"></div></section>
+<section><div class="cab"><h2>Intensidad</h2><p id="inp"></p></div><div id="inte"></div></section>
 <section class="dos"><div><div class="cab"><h2>Año contra año</h2><p>Lo acumulado desde enero, en ${MED[est.medida][0].toLowerCase()}.</p></div><div id="anios"></div></div><div><div class="cab"><h2>Cuándo te mueves</h2><p>Horas de deporte según el día y la hora de inicio.</p></div><div id="cuando"></div></div></section>
 <section><div class="cab"><h2>Comparar</h2>${modos('Comparar', ['Mes', 'Trimestre', 'Año'], est.comp || 'Mes')}<p>El periodo en curso frente a los mismos días del anterior.</p></div><div id="comp"></div></section>
 <section><div class="cab"><h2>Eficiencia corriendo</h2><p>Metros que avanzas con cada latido. Si sube, corres más con el mismo esfuerzo.</p></div><div id="efi"></div></section>`);
     const rot = largo ? i => `${MES[x[i].slice(5) - 1]} ${x[i].slice(0, 4)}` : i => `Semana del ${corta(x[i])}`;
     bloque($('#vol'), { titulo: 'Volumen', x: x.map(k => largo ? k + '-01' : k), series: ser, fmt, rotulo: rot, alto: 270, alPulsar: i => { ir('actividades', largo ? [x[i] + '-01', x[i] + '-31'] : [x[i], iso(num(x[i]) + 6)]) } });
     bloque($('#forma'), { titulo: 'Forma', x: fo.x.slice(i0), fmt: q => nf(q), series: [{ n: 'Fondo', color: 'var(--raqueta)', y: fo.fondo.slice(i0), tipo: 'area' }, { n: 'Fatiga', color: 'var(--correr)', y: fo.fatiga.slice(i0), tipo: 'linea', ancho: 1.5 }, { n: 'Forma', color: 'var(--otros)', y: fo.fondo.slice(i0).map((v, i) => v == null ? null : v - fo.fatiga[i0 + i]), tipo: 'linea', ancho: 1.5 }] });
+    const conZ = A.filter(a => a.z), zs = ZON.map((n, k) => ({ n, color: `color-mix(in oklab,var(--correr) ${[22, 42, 62, 82, 100][k]}%,var(--fondo))`, tipo: 'barra', y: Array(x.length).fill(0) })); conZ.forEach(a => a.z.forEach((s, k) => zs[k].y[ix.get(clave(a))] += s / 3600));
+    const zt = zs.map(z => suma(z.y, v => v)), zT = suma(zt, v => v);
+    if (zT) { $('#inp').textContent = `El ${nf((zt[0] + zt[1]) / zT * 100)} % del tiempo fue suave (menos de ${nf(D.pulso.max * .7)} ppm) y el ${nf((zt[3] + zt[4]) / zT * 100)} %, fuerte (${nf(D.pulso.max * .8)} o más). Cuentan las ${nf(conZ.length)} actividades de ${nf(A.length)} con el pulso grabado.`; bloque($('#inte'), { titulo: 'Intensidad', x: x.map(k => largo ? k + '-01' : k), series: zs, fmt: q => hm(q * 3600), eje: q => nf(q, 1) + ' h', rotulo: rot }) } else $('#inp').textContent = 'Aparecerá cuando haya actividades con el pulso grabado.';
     const an = [...new Set(D.acts.map(a => a.t.slice(0, 4)))].slice(-4), xa = Array.from({ length: 366 }, (_, i) => iso(num('2024-01-01') + i)), co = ['var(--linea2)', 'var(--otros)', 'var(--raqueta)', 'var(--correr)'].slice(-an.length);
     const ya = an.map((y, k) => { const t = Array(366).fill(0); D.acts.forEach(a => { if (a.t.slice(0, 4) === y) t[num('2024' + a.t.slice(4, 10)) - num('2024-01-01')] += f(a) }); let s = 0; const lim = y === HOY.slice(0, 4) ? num('2024' + HOY.slice(4)) - num('2024-01-01') : 366; return { n: y, color: co[k], tipo: 'linea', ancho: k === an.length - 1 ? 3 : 1.75, y: t.map((v, i) => i <= lim ? s += v : null) } });
     bloque($('#anios'), { titulo: 'Año contra año', sinAnio: true, x: xa, series: ya, fmt, rotulo: i => corta(xa[i]) });
@@ -133,7 +142,7 @@ export function tendencias(m, ir) {
 }
 
 export function cuerpo(m) {
-  if (!D.bienestar.length) return pon(m, h`<section><h1>Cuerpo</h1><p class="lema nota">Aquí verás sueño, HRV, pulso en reposo, pasos y peso cuando intervals.icu los tenga.</p></section>`);
+  if (!D.bienestar.length) return pon(m, h`<section><h1>Cuerpo</h1><p class="lema nota" style="margin:16px 0 24px">Aquí verás el sueño, la HRV, el pulso en reposo, los pasos y el peso. Llegan de intervals.icu o del zip de Garmin, Xiaomi o Amazfit.</p><a class="boton lleno" href="#datos">Traer mis datos</a></section>`);
   const pinta = () => {
     const d0 = [inicio(), D.bienestar[0].dia].sort()[1], x = dias(d0, HOY), B = x.map(k => D.bien.get(k)), v = k => B.map(b => b?.[k] > 0 ? b[k] : null), H = s => s && s / 3600;
     const fases = B.some(b => b?.profundo), s = B.map(sueno), cortas = B.filter(b => b?.sueno > 0 && b.sueno < 14400).length, hrv = v('hrv'), m7 = suaviza(hrv, 7);
@@ -155,16 +164,16 @@ export function cuerpo(m) {
 const DIST = { '400m': '400 m', '1K': '1 km', '1 mile': '1 milla', '5K': '5 km', '10K': '10 km', '15K': '15 km', 'Half-Marathon': 'Media maratón', Marathon: 'Maratón' };
 export function records(m) {
   const mx = (l, f) => l.reduce((b, a) => !b || f(a) > f(b) ? a : b, null), F = f => D.acts.filter(a => a.f === f), sem = {}; D.acts.forEach(a => { const k = iso(lunes(num(a.t))); sem[k] = (sem[k] || 0) + a.m }); const ms = Object.entries(sem).sort((a, b) => b[1] - a[1])[0];
-  const marcas = [['Carrera más larga', mx(F('correr'), a => a.km), a => nf(a.km, 1) + ' km'], ['Bici más larga', mx(F('bici'), a => a.km), a => nf(a.km, 1) + ' km'], ['Caminata más larga', mx(F('caminar'), a => a.km), a => nf(a.km, 1) + ' km'], ['Más desnivel', mx(D.acts, a => a.d), a => nf(a.d) + ' m'], ['Partido más largo', mx(F('raqueta'), a => a.m), a => hm(a.m)], ['Más calorías', mx(D.acts, a => a.c), a => nf(a.c) + ' kcal'], ['Mayor carga', mx(D.acts, a => a.l), a => nf(a.l)]].filter(x => x[1] && (x[1].km || x[1].m));
+  const marcas = [['Carrera más larga', mx(F('correr'), a => a.km), a => nf(a.km, 1) + ' km'], ['Bici más larga', mx(F('bici'), a => a.km), a => nf(a.km, 1) + ' km'], ['Caminata más larga', mx(F('caminar'), a => a.km), a => nf(a.km, 1) + ' km'], ['Más desnivel', mx(D.acts, a => a.d), a => nf(a.d) + ' m'], ['Partido más largo', mx(F('raqueta'), a => a.m), a => hm(a.m)], ['Más calorías', mx(D.acts, a => a.c), a => nf(a.c) + ' kcal'], ['Mayor carga', mx(D.acts, a => a.l), a => nf(a.l)]].filter(x => x[1] && !/^0( |$)/.test(x[2](x[1])));
   const edd = ['correr', 'bici', 'caminar'].map(f => { const d = {}; F(f).forEach(a => { const k = a.t.slice(0, 10); d[k] = (d[k] || 0) + a.km }); const v = Object.values(d).sort((a, b) => b - a); let e = 0; while (v[e] >= e + 1) e++; return [f, e, e + 1 - v.filter(q => q >= e + 1).length] }).filter(q => q[1]);
   const hitos = [['Actividades', () => 1, [50, 100, 250, 500, 750, 1000, 1500, 2000], ''], ['Horas', a => a.m / 3600, [50, 100, 250, 500, 750, 1000, 1500, 2000], ' h'], ['Km corriendo', a => a.f === 'correr' ? a.km : 0, [50, 100, 250, 500, 1000, 1500, 2000, 3000], ' km'], ['Km en bici', a => a.f === 'bici' ? a.km : 0, [100, 250, 500, 1000, 2000, 5000, 10000], ' km'], ['Km caminando', a => a.f === 'caminar' ? a.km : 0, [100, 250, 500, 1000, 2000, 5000], ' km'], ['Metros subidos', a => a.d, [1000, 5000, 8849, 20000, 50000, 100000, 200000], ' m']].map(([n, f, ps, u]) => { let c = 0, ult; D.acts.forEach(a => { const antes = c; c += f(a); ps.forEach(p => { if (antes < p && c >= p) ult = [p, a.t] }) }); return [n, c, ult, ps.find(p => p > c), u] }).filter(q => q[1]);
-  const ej = {}; D.fuerza.forEach(([d, e, p, r, v]) => (ej[e] ||= []).push([d, p, r, v])); const fz = Object.entries(ej).filter(q => q[1].length > 1).sort((a, b) => b[1].length - a[1].length);
+  const ej = {}; D.fuerza.forEach(([d, e, p, r, v, s]) => (ej[e] ||= []).push([d, p, r, v, s])); const fz = Object.entries(ej).filter(q => q[1].length > 1).sort((a, b) => b[1].length - a[1].length);
   const [hechos, total] = D.detalles;
   pon(m, h`<section><div class="cab"><h1>Récords</h1></div><div class="dos"><div><div class="cab"><h2>Mejores esfuerzos</h2><p>El tramo más rápido de cada distancia, aunque la carrera fuese más larga.</p></div>${Object.keys(D.esfuerzos).length ? h`<table><thead><tr><th>Distancia</th><th class="n">Tiempo</th><th class="n">Ritmo</th><th class="n">Cuándo</th></tr></thead><tbody>${Object.entries(D.esfuerzos).map(([k, l]) => { const km = { '400m': .4, '1K': 1, '1 mile': 1.609, '5K': 5, '10K': 10, '15K': 15, 'Half-Marathon': 21.0975, Marathon: 42.195 }[k], a = D.porId.get(l[0][1]); return h`<tr data-id="${a.id}"><td><button class="nom" data-abre="${a.id}">${DIST[k]}</button></td><td class="n"><b>${reloj(l[0][0])}</b></td><td class="n gris">${reloj(l[0][0] / km)} /km</td><td class="n gris">${fecha(a.t).slice(4)}</td></tr>` })}</tbody></table>` : ''}${total && hechos < total ? h`<p class="nota" style="margin-top:12px">Revisadas ${nf(hechos)} de ${nf(total)} actividades de Strava. Se completa solo, poco a poco.</p>` : ''}</div>
 <div><div class="cab"><h2>Marcas</h2></div><table><tbody>${marcas.map(([n, a, f]) => h`<tr data-id="${a.id}"><td>${n}</td><td class="n"><b>${f(a)}</b></td><td class="n gris"><button data-abre="${a.id}">${fecha(a.t).slice(4)}</button></td></tr>`)}<tr><td>Semana más intensa</td><td class="n"><b>${hm(ms[1])}</b></td><td class="n gris">${fecha(ms[0]).slice(4)}</td></tr></tbody></table></div></div></section>
 <section class="dos"><div><div class="cab"><h2>Número de Eddington</h2><p>Si es 20, has hecho al menos 20 km en 20 días distintos. Cada punto cuesta más.</p></div><table><tbody>${edd.map(([f, e, q]) => h`<tr><td><span class="nom"><i style="background:var(--${f})"></i>${FAM[f]}</span></td><td class="n"><b>${e}</b></td><td class="n gris">${q} ${q === 1 ? 'día' : 'días'} de ${e + 1} km para el ${e + 1}</td></tr>`)}</tbody></table></div>
 <div><div class="cab"><h2>Hitos</h2><p>Todo lo que llevas acumulado.</p></div><ul class="metas">${hitos.map(([n, c, u, s, un]) => h`<li title="${u ? `${nf(u[0])}${un} el ${fecha(u[1])}` : ''}"><span>${n}</span><div class="barra"><i style="width:${s ? c / s * 100 : 100}%"></i></div><span><b>${nf(c)}</b>${s ? ' de ' + nf(s) : ''}</span></li>`)}</ul></div></section>
-${fz.length ? h`<section><div class="cab"><h2>Fuerza</h2><p>Mejor serie de cada ejercicio. La repetición máxima es una estimación (fórmula de Epley).</p></div><div class="desliza"><table><thead><tr><th>Ejercicio</th><th>Evolución</th><th class="n">Primera</th><th class="n">Última</th><th class="n">Máximo</th><th class="n">1RM estimado</th></tr></thead><tbody>${fz.slice(0, 20).map(([e, l]) => { const b = mx(l, q => q[1]), rm = Math.max(...l.filter(q => q[2] > 0 && q[2] <= 12).map(q => q[1] * (1 + q[2] / 30)), 0); return h`<tr><td>${e}</td><td>${chispa(l.map(q => q[1]), 'var(--fuerza)')}</td><td class="n gris">${nf(l[0][1], 1)} kg</td><td class="n">${nf(l.at(-1)[1], 1)} kg</td><td class="n"><b>${nf(b[1], 1)} kg</b></td><td class="n gris">${rm ? nf(rm) + ' kg' : ''}</td></tr>` })}</tbody></table></div></section>` : ''}`);
+${fz.length ? h`<section><div class="cab"><h2>Fuerza</h2><p>Mejor serie de cada ejercicio. Con peso, en kilos; sin él, los segundos o las repeticiones. La repetición máxima es una estimación (fórmula de Epley).</p></div><div class="desliza"><table><thead><tr><th>Ejercicio</th><th>Evolución</th><th class="n">Primera</th><th class="n">Última</th><th class="n">Máximo</th><th class="n">1RM estimado</th></tr></thead><tbody>${fz.slice(0, 20).map(([e, l]) => { const [c, u] = l.some(q => q[1]) ? [1, 'kg'] : l.some(q => q[4]) ? [4, 's'] : [2, 'rep.'], b = Math.max(...l.map(q => q[c] || 0)), rm = Math.max(...l.filter(q => q[2] > 0 && q[2] <= 12).map(q => q[1] * (1 + q[2] / 30)), 0); return h`<tr><td>${e}</td><td>${chispa(l.map(q => q[c] || 0), 'var(--fuerza)')}</td><td class="n gris">${nf(l[0][c], 1)} ${u}</td><td class="n">${nf(l.at(-1)[c], 1)} ${u}</td><td class="n"><b>${nf(b, 1)} ${u}</b></td><td class="n gris">${rm ? nf(rm) + ' kg' : ''}</td></tr>` })}</tbody></table></div></section>` : ''}`);
 }
 
 const FU = { strava: 'Strava', intervals: 'intervals.icu', hevy: 'Hevy', archivo: 'Archivos importados' };
@@ -172,17 +181,18 @@ const cuando = s => { if (!s) return 'nunca'; const m = Math.round((Date.now() /
 export async function datos(m, _, recarga) {
   const [seg, oc] = await Promise.all([api('/api/seguridad'), api('/api/ocultas')]), dudas = D.acts.filter(a => a.q.length), unidas = D.acts.filter(a => a.o.length > 1).length, reg = suma(Object.values(D.registros), x => x);
   const nm = { horas: 'Horas a la semana', dias: 'Días activos a la semana', fuerza: 'Fuerza a la semana', correr: 'Km corriendo al mes', sueno: 'Horas de sueño' };
-  pon(m, h`<section><div class="cab"><h1>Datos</h1><button class="boton" data-ac="sincroniza">Sincronizar ahora</button></div><table><thead><tr><th>Fuente</th><th>Estado</th><th class="n">Registros</th></tr></thead><tbody>${['strava', 'intervals', 'hevy', 'archivo'].filter(f => f !== 'archivo' || D.registros[f]).map(f => { const e = D.estado[f]; return h`<tr><td>${FU[f]}</td><td>${f === 'archivo' ? h`<span class="gris">añadidos a mano</span>` : !e ? h`<span class="gris">sin conectar${PIDE[f] ? `: pon ${PIDE[f]} en el fichero .env del servidor` : ''}</span>` : e.error ? h`<span class="rojo">${e.error}</span>` : h`<span class="verde">Al día</span> <span class="gris">${cuando(e.bien)}</span>`} ${f === 'strava' && D.strava && (!e || e.error?.startsWith('La clave')) ? h`<a class="boton" href="/strava/conectar">Conectar</a>` : ''}</td><td class="n">${f === 'hevy' ? nf(D.fuerza.length) : nf(D.registros[f] || 0)}</td></tr>` })}</tbody></table></section>
+  pon(m, h`<section><div class="cab"><h1>Datos</h1><button class="boton" data-ac="sincroniza">Sincronizar ahora</button></div>${fuentes()}</section>
+${enMovil()}
 <section id="imp"><div class="cab"><h2>Importar archivos</h2><p>Para lo que no llega solo: entrenos sueltos (FIT, TCX, GPX) o el zip que descargas de tu marca. Completa lo que falta y nunca pisa lo que ya tienes.</p></div><div id="impe"></div>
-<details style="margin-top:20px"><summary>Dónde se descarga el zip de cada marca</summary><table class="guia"><tbody>${ZIPS.map(([n, t]) => h`<tr><td><b>${n}</b></td><td>${t}</td></tr>`)}</tbody></table></details></section>
-<section><div class="cab"><h2>Duplicados</h2><p>De ${nf(reg)} registros salen ${nf(D.acts.length)} actividades: ${nf(unidas)} estaban repetidas y se han unido solas. ${dudas.length ? `En ${dudas.length} las fuentes no coinciden; mira cuál es la buena.` : 'No queda ninguna duda por revisar.'}</p></div>${dudas.slice(-12).reverse().map(a => h`<div class="duda" data-duda="${a.id}"><div class="cab"><h3>${nombre(a)}</h3><span class="gris">${fecha(a.t)}</span></div><div class="cual"><button class="boton" data-ac="revisa">Comparar</button></div></div>`)}${dudas.length > 12 ? h`<p class="nota" style="margin-top:12px">Se muestran las 12 más recientes.</p>` : ''}
+${dondeZip()}</section>
+<section><div class="cab"><h2>Duplicados</h2><p>${unidas ? `De ${nf(reg)} registros salen ${plural(D.acts.length, 'actividad', 'actividades')}: lo repetido se ha unido solo.` : 'De momento no hay nada repetido.'} ${dudas.length ? `En ${dudas.length} las fuentes no coinciden; mira cuál es la buena.` : unidas ? 'No queda ninguna duda por revisar.' : ''}</p></div>${dudas.slice(-12).reverse().map(a => h`<div class="duda" data-duda="${a.id}"><div class="cab"><h3>${nombre(a)}</h3><span class="gris">${fecha(a.t)}</span></div><div class="cual"><button class="boton" data-ac="revisa">Comparar</button></div></div>`)}${dudas.length > 12 ? h`<p class="nota" style="margin-top:12px">Se muestran las 12 más recientes.</p>` : ''}
 ${oc.length ? h`<details style="margin-top:20px"><summary>${oc.length} decisiones tomadas a mano</summary><table><tbody>${oc.map(o => h`<tr><td class="gris">${fecha(o.inicio)}</td><td>${o.nombre || dep(o.deporte)}</td><td class="gris">${FU[o.fuente]}, ${o.cambios.oculta ? 'oculta' : o.cambios.descarta ? 'ignorado' : o.cambios.incluida ? 'incluida' : 'separada'}</td><td class="n"><button class="boton" data-ac="recupera" data-fuente="${o.fuente}" data-oid="${o.id}">Deshacer</button></td></tr>`)}</tbody></table></details>` : ''}</section>
 <section><div class="cab"><h2>Fuente que manda</h2><p>Si eliges una, solo cuentan las actividades que están en ella; las demás fuentes la completan. Evita, por ejemplo, los paseos que el reloj detecta solo.</p></div>${modos('Manda', Object.values(MANDA), MANDA[D.manda] || MANDA[''])}${D.sueltas.length ? h`<details style="margin-top:16px"><summary>${D.sueltas.length} ${D.sueltas.length === 1 ? 'actividad fuera' : 'actividades fuera'} por no estar en ${MANDA[D.manda]}</summary><table><tbody>${D.sueltas.slice().reverse().map(s => h`<tr><td class="gris">${fecha(s.inicio)}</td><td>${s.nombre || dep(s.deporte)}</td><td class="n">${hm(s.seg || 0)}</td><td class="n">${s.km ? nf(s.km, 1) + ' km' : ''}</td><td class="n"><button class="boton" data-ac="incluye" data-fuente="${s.origenes[0][0]}" data-oid="${s.origenes[0][1]}">Incluir</button></td></tr>`)}</tbody></table></details>` : ''}</section>
 <section><div class="cab"><h2>Objetivos</h2><p>Pon 0 para no ver uno.</p></div><form class="form" data-f="metas">${Object.entries(nm).map(([k, n]) => h`<label>${n}<input type="number" name="${k}" min="0" max="10000" step="0.5" value="${D.metas[k]}" style="width:150px"></label>`)}<button class="boton lleno">Guardar</button></form></section>
 <section><div class="cab"><h2>Reglas de deporte</h2><p>Si tu reloj no tiene el modo que usas, escribe qué palabra del nombre lo delata y a qué deporte pasa.</p></div>${D.reglas.length ? h`<table><tbody>${D.reglas.map((r, i) => h`<tr><td>Si el nombre contiene <b class="parte">${r.si || 'cualquier cosa'}</b>${r.de ? h` <span class="gris">y era ${r.de.map(dep).join(', ')}</span>` : ''}${r.desde ? h` <span class="gris">desde ${fecha(r.desde)}</span>` : ''}${r.hasta ? h` <span class="gris">hasta ${fecha(r.hasta)}</span>` : ''}</td><td>${dep(r.a)}</td><td class="n"><button class="boton" data-ac="quita" data-i="${i}">Quitar</button></td></tr>`)}</tbody></table>` : ''}<form class="form" data-f="regla" style="margin-top:16px"><label>Palabra del nombre<input name="si" required maxlength="60" placeholder="padel"></label><label>Pasa a ser<select name="a">${Object.entries(DEPORTES()).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><button class="boton">Añadir</button></form></section>
 <section id="seg"><div class="cab"><h2>Seguridad</h2><p>La contraseña se cambia desde el servidor, nunca desde aquí. Si la cambias, se cierran todas las sesiones.</p></div><table><tbody>${seg.sesiones.map(s => h`<tr><td>${navegador(s.aparato)} ${s.esta ? h`<span class="verde">esta sesión</span>` : ''}</td><td class="gris parte">entró con ${s.metodo}, ${cuando(s.creada)}</td><td class="n gris">vista ${cuando(s.vista)}</td></tr>`)}</tbody></table><div class="acciones">${seg.sesiones.length > 1 ? h`<button class="boton" data-ac="cierra">Cerrar las demás</button>` : ''}</div>
 <div style="margin-top:28px"><h3>Segundo factor</h3>${seg.codigo ? h`<p class="nota"><span class="verde">Activado.</span> Al entrar con contraseña se pide el código de tu móvil.</p>` : h`<p class="nota">Pide un código de tu móvil además de la contraseña. Muy recomendable si el panel está en internet.</p><form class="form" data-f="codigo" style="margin-top:12px"><label>Tu contraseña<input type="password" name="clave" required autocomplete="current-password"></label><button class="boton">Activar</button></form>`}</div></section>`);
-  importador(recarga);
+  importador(recarga); alConectar(m, recarga);
   alModo(m, async (_, v) => { if (await manda('/api/ajustes', { manda: Object.keys(MANDA).find(k => MANDA[k] === v) || null }, 'Guardado.')) recarga() });
   const manda = async (ruta, c, bien) => { try { const r = await api(ruta, c); if (bien) avisar(bien); return r } catch (e) { avisar(e.message); return null } };
   m.onclick = async e => {
@@ -209,9 +219,59 @@ ${oc.length ? h`<details style="margin-top:20px"><summary>${oc.length} decisione
   };
 }
 
+// --- conectar las fuentes
+const enlace = (u, t) => h`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+const GUIA = {
+  strava: ['Actividades, rutas, pulso y mejores marcas', () => ['Desde junio de 2026, Strava solo lo permite con suscripción de pago. Sin ella, conecta tu reloj a intervals.icu o importa su zip.', h`Abre ${enlace('https://www.strava.com/settings/api', 'los ajustes de API de Strava')} y crea una aplicación. El nombre y la categoría dan igual.`, h`En «Dominio de devolución de llamada» escribe <b>${location.hostname}</b>.`, 'Copia aquí los dos datos y autoriza a Folgo en la página de Strava.'], [['id', 'ID de cliente', 'text'], ['secreto', 'Secreto de cliente', 'password']], 'Seguir en Strava'],
+  intervals: ['Gratis. Entrenos de tu reloj, sueño, HRV, pulso en reposo, pasos y carga', () => [h`Abre ${enlace('https://intervals.icu/settings', 'los ajustes de intervals.icu')} y baja hasta «Developer Settings».`, 'Copia aquí la clave de API.'], [['clave', 'Clave de API', 'password']], 'Conectar'],
+  hevy: ['Ejercicios de gimnasio, peso y series', () => [h`Hace falta Hevy Pro. Abre ${enlace('https://hevy.com/settings?developer', 'los ajustes de Hevy')} y crea una clave.`, 'Cópiala aquí.'], [['clave', 'Clave de API', 'password']], 'Conectar'],
+};
+const fuentes = () => h`<ul class="fuentes">${Object.entries(GUIA).map(([f, [da]]) => {
+  const e = D.estado[f], c = D.conexiones?.[f], falta = f === 'strava' && c && !e, n = f === 'hevy' ? D.fuerza.length : D.registros[f] || 0;
+  return h`<li><div><b>${FU[f]}</b><span class="gris">${da}</span></div><div class="gris">${n ? f === 'hevy' ? plural(n, 'ejercicio', 'ejercicios') : plural(n, 'registro', 'registros') : ''}</div><div>${falta ? h`<span class="ambar">Falta autorizar</span>` : e?.error ? h`<span class="rojo">${e.error}</span>` : e?.bien ? h`<span class="verde">Al día</span> <span class="gris">${cuando(e.bien)}</span>` : c ? h`<span class="gris">Conectando</span>` : ''}</div><div class="acc">${falta || (f === 'strava' && e?.error?.startsWith('La clave')) ? h`<a class="boton lleno" href="/strava/conectar">Autorizar</a>` : ''}${!c ? h`<button class="boton" data-co="abre" data-f="${f}" aria-expanded="false">Conectar</button>` : c === 'web' ? h`<button class="plano" data-co="quita" data-f="${f}">Desconectar</button>` : ''}</div><div class="guia-f" id="co-${f}" hidden></div></li>`;
+})}${D.registros.archivo ? h`<li><div><b>${FU.archivo}</b><span class="gris">Añadidos a mano</span></div><div class="gris">${plural(D.registros.archivo, 'registro', 'registros')}</div></li>` : ''}</ul>`;
+function alConectar(m, recarga) {
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-co]'); if (!b) return; const f = b.dataset.f, z = $('#co-' + f);
+    if (b.dataset.co === 'quita') {
+      if (b.dataset.seguro) { try { await api('/api/conectar', { fuente: f, valores: null }); avisar('Desconectada. Lo que ya tenías se queda.'); recarga() } catch (x) { avisar(x.message) } }
+      else { b.dataset.seguro = 1; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { delete b.dataset.seguro; b.textContent = 'Desconectar' }, 4000) }
+      return;
+    }
+    z.hidden = !z.hidden; b.setAttribute('aria-expanded', !z.hidden); b.textContent = z.hidden ? 'Conectar' : 'Cerrar'; if (z.hidden) return;
+    const [, pasos, campos, boton] = GUIA[f];
+    pon(z, h`<ol>${pasos().map(p => h`<li>${p}</li>`)}</ol><form class="form" data-co-form="${f}">${campos.map(([k, n, t]) => h`<label>${n}<input name="${k}" type="${t}" required maxlength="200" autocomplete="off" spellcheck="false"></label>`)}<button class="boton lleno">${boton}</button></form><p class="rojo" role="alert"></p>`); $('input', z).focus({ preventScroll: true });
+  });
+  m.addEventListener('submit', async e => {
+    const f = e.target.dataset.coForm; if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); const b = $('button', e.target), er = $('[role=alert]', e.target.parentNode); b.disabled = true; er.textContent = '';
+    try { await api('/api/conectar', { fuente: f, valores: Object.fromEntries(new FormData(e.target)) }); if (f === 'strava') { location.href = '/strava/conectar'; return } avisar(`${FU[f]} conectado. Trayendo tus datos.`); D.trabajando = true; recarga() } catch (x) { er.textContent = x.message; b.disabled = false }
+  });
+  vigila(m, recarga);
+}
+/* mientras el servidor trae datos, se vuelve a mirar cada pocos segundos; si estás escribiendo una clave, espera */
+async function vigila(m, recarga) {
+  for (let mio = D; mio === D && D.trabajando && m.isConnected;) {
+    await espera(4000); if (!m.isConnected || mio !== D) return;
+    const d = await api('/api/datos').catch(() => null); if (d && !d.trabajando && !$('[data-co-form]', m)) return recarga();
+  }
+}
+export function empezar(m, recarga) {
+  pon(m, D.trabajando && Object.values(D.conexiones || {}).some(c => c) && (D.estado.strava || D.conexiones.intervals)
+    ? h`<section class="empezar"><h1>Trayendo tus actividades</h1><p class="lema" role="status">La primera vez tarda un minuto o dos. Aparecerán aquí solas.</p><div class="barra"><i class="late" style="width:100%"></i></div></section><section><div class="cab"><h2>Tus fuentes</h2></div>${fuentes()}</section>`
+    : h`<section class="empezar"><h1>Conecta tu deporte</h1><p class="lema">Con una fuente basta para empezar. Las demás la completan, y lo que esté repetido se une solo.</p>${fuentes()}<p class="nota" style="margin-top:18px">Folgo solo lee: nunca cambia nada en estos servicios. Las claves se quedan en tu servidor.</p></section>
+<section id="imp"><div class="cab"><h2>O trae un archivo</h2><p>El zip que descargas de Garmin, Strava, Xiaomi, Huawei o Amazfit, o entrenos sueltos en FIT, TCX o GPX.</p></div><div id="impe"></div>${dondeZip()}</section>`);
+  if ($('#imp')) importador(recarga); alConectar(m, recarga);
+}
+const dondeZip = () => h`<details style="margin-top:20px"><summary>Dónde se descarga el zip de cada marca</summary><table class="guia"><tbody>${ZIPS.map(([n, t]) => h`<tr><td><b>${n}</b></td><td>${t}</td></tr>`)}</tbody></table></details>`;
+
+// --- instalar en el móvil
+let instalar; addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('#movil')?.replaceWith(document.createRange().createContextualFragment(String(enMovil()))) });
+const enMovil = () => { const ios = /iPhone|iPad/.test(navigator.userAgent); return matchMedia('(display-mode:standalone)').matches || navigator.standalone ? '' : instalar || ios ? h`<section id="movil"><div class="cab"><h2>Folgo como aplicación</h2>${instalar ? h`<button class="boton" data-instala>Instalar</button>` : ''}<p>${instalar ? 'Se abre a pantalla completa y, sin conexión, enseña lo último que se cargó.' : 'En Safari, pulsa Compartir y luego «Añadir a pantalla de inicio». Se abre a pantalla completa y, sin conexión, enseña lo último que se cargó.'}</p></div></section>` : h`<i id="movil" hidden></i>` };
+document.addEventListener('click', async e => { if (e.target.closest('[data-instala]') && instalar) { await instalar.prompt(); instalar = null } });
+
 // --- importar archivos: la subida sigue aunque cambies de página
 const ZIPS = [['Xiaomi', 'En la web de tu cuenta Xiaomi: Privacidad, Gestionar tus datos, Mi Fitness. Si el zip lleva clave, te la pediré.'], ['Huawei', 'En la app Salud: Yo, tu cuenta, Centro de privacidad, Solicitar tus datos. La clave es la que elegiste al pedirlo.'], ['Garmin', 'Cuenta de Garmin en la web: Gestión de datos, Exportar tus datos.'], ['Strava', 'En la web: Ajustes, Mi cuenta, Descargar o eliminar tu cuenta, Solicitar tu archivo. Solo descarga, no borra nada.'], ['Amazfit', 'Zepp: Perfil, Ajustes, Cuenta, Exportar datos.']];
-const Q = { fase: 'nada' }, espera = ms => new Promise(s => setTimeout(s, ms)), plural = (n, a, b) => `${nf(n)} ${n === 1 ? a : b}`;
+const Q = { fase: 'nada' }, espera = ms => new Promise(s => setTimeout(s, ms));
 const resumen = r => [r.nuevas ? plural(r.nuevas, 'entreno nuevo', 'entrenos nuevos') : 'Ningún entreno nuevo', r.actividades > r.nuevas ? `${nf(r.actividades - r.nuevas)} ya estaban` : '', r.dias ? plural(r.dias, 'día', 'días') + ' de sueño, pasos o pulso' : '', r.fuera ? `${plural(r.fuera, 'no está', 'no están')} en ${MANDA[D.manda] || 'la fuente que manda'} y ${r.fuera === 1 ? 'queda' : 'quedan'} fuera (más abajo puedes incluir${r.fuera === 1 ? 'lo' : 'los'})` : '', r.errores ? plural(r.errores, 'fichero no se pudo leer', 'ficheros no se pudieron leer') : ''].filter(Boolean).join(', ') + '.';
 function verImporta(ultima) {
   const e = $('#impe'); if (!e) return;
@@ -261,5 +321,4 @@ async function sube(archivos, recarga) {
 }
 import { DEP } from './util.js';
 const DEPORTES = () => DEP, MANDA = { '': 'Todas por igual', strava: 'Strava', intervals: 'intervals.icu' };
-const PIDE = { intervals: 'INTERVALS_KEY', hevy: 'HEVY_KEY' };
 const navegador = u => { const s = /iPhone|iPad/.test(u) ? 'iPhone o iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Otro aparato', n = /Edg\//.test(u) ? 'Edge' : /Firefox/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : ''; return n ? `${n} en ${s}` : s };

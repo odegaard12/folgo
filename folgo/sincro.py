@@ -38,6 +38,10 @@ def ciclo():
         log.info("%s registros -> %s actividades", n, u)
 
 
+def trabajando():
+    return _turno.locked() or _ya.is_set()
+
+
 def pedir_ya():
     _ya.set()
 

@@ -32,6 +32,34 @@ def poner_clave(clave):
     cerrar_todas()
 
 
+_inicial = None
+
+
+def sin_estrenar():
+    """Recién instalado: nadie puede entrar todavía."""
+    return not bd.leer("clave") and not hay_github()
+
+
+def codigo_inicial():
+    """Solo sale en la consola del servidor: demuestra que quien pone la primera contraseña es quien lo instala."""
+    global _inicial
+    if not _inicial:
+        t = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
+        _inicial = "-".join((t[:4], t[4:8], t[8:]))
+    return _inicial
+
+
+def estrenar(codigo, clave):
+    """Pone la primera contraseña. El código vale una vez y nunca sirve si ya hay contraseña."""
+    global _inicial
+    limpio = "".join(x for x in codigo.upper() if x.isalnum())
+    if not _inicial or not sin_estrenar() or not hmac.compare_digest(limpio.encode(), _inicial.replace("-", "").encode()):
+        return False
+    poner_clave(clave)
+    _inicial = None
+    return True
+
+
 def clave_bien(clave):
     g = bd.leer("clave")
     # sin contraseña puesta se hace el mismo trabajo, para que el tiempo no lo delate

@@ -15,20 +15,20 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from . import acceso, bd, config, datos, sincro, subida, unir
+from . import acceso, bd, conexiones, config, datos, sincro, subida, unir
 from .fuentes import SinPermiso, strava
 from .fuentes.archivos import NoSirve
 
 WEB = Path(__file__).parent / "web"
-PUBLICO = {"/acceso", "/acceso/opciones", "/acceso/github", "/acceso/github/vuelta", "/acceso.css", "/acceso.js",
-           "/icono.svg", "/icono.png", "/salud"}
+PUBLICO = {"/acceso", "/acceso/opciones", "/acceso/primera", "/acceso/github", "/acceso/github/vuelta", "/acceso.css", "/acceso.js",
+           "/icono.svg", "/icono.png"}
 ESTATICOS = {"/": "index.html", "/acceso": "acceso.html"} | {
     "/" + p.relative_to(WEB).as_posix(): p.relative_to(WEB).as_posix()
     for p in WEB.rglob("*") if p.is_file() and p.suffix != ".html"}
 CABECERAS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; "
                                "img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; "
-                               "manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+                               "manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
@@ -123,7 +123,19 @@ def _entrar(r, metodo, resp):
 
 # --- acceso ---------------------------------------------------------------------
 def opciones(r, _):
-    return {"github": acceso.hay_github(), "clave": bool(bd.leer("clave")), "codigo": acceso.tiene_totp()}
+    return {"github": acceso.hay_github(), "clave": bool(bd.leer("clave")), "codigo": acceso.tiene_totp(),
+            "estrenar": acceso.sin_estrenar()}
+
+
+def primera(r, d):
+    if not acceso.anotar_intento(_ip(r), "primera"):
+        raise Fallo(429, "Demasiados intentos. Espera 15 minutos.")
+    clave = str(d.get("clave", ""))
+    if not acceso.LARGO_MIN <= len(clave) <= 1024:
+        raise Fallo(400, f"La contraseña necesita al menos {acceso.LARGO_MIN} caracteres.")
+    if not acceso.estrenar(str(d.get("codigo", ""))[:40], clave):
+        raise Fallo(403, "Ese código no es el que sale en la consola del servidor.")
+    return _entrar(r, "contraseña", JSONResponse({"bien": True}))
 
 
 def entrar(r, d):
@@ -198,6 +210,19 @@ def cerrar_otras(r, _):
     acceso.cerrar_todas(menos=r.scope["sesion"])
 
 
+# --- conectar fuentes ---------------------------------------------------------------
+def conectar(r, d):
+    v = d.get("valores")
+    try:
+        if v is None:
+            conexiones.quitar(d.get("fuente"))
+        else:
+            conexiones.guardar(d.get("fuente"), v if isinstance(v, dict) else {})
+    except conexiones.NoVale as e:
+        raise Fallo(400, str(e)) from None
+    sincro.pedir_ya()
+
+
 # --- Strava -----------------------------------------------------------------------
 def strava_ida(r, _):
     if not (config.STRAVA_ID and config.STRAVA_SECRETO):
@@ -222,7 +247,7 @@ def strava_vuelta(r, _):
 
 # --- datos ------------------------------------------------------------------------
 def todo(r, _):
-    return datos.todo()
+    return {**datos.todo(), "conexiones": conexiones.estado(), "trabajando": sincro.trabajando()}
 
 
 def rutas(r, _):
@@ -346,17 +371,24 @@ async def estatico(r):
     return FileResponse(WEB / f, headers={"Cache-Control": "no-cache"})
 
 
-async def salud(r):
-    return Response("bien", media_type="text/plain")
+class Salud:
+    """/salud contesta con cualquier Host, para que un vigilante pueda mirar por IP. No dice nada más que «bien»."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        vale = scope["type"] == "http" and scope["path"] == "/salud" and scope["method"] in ("GET", "HEAD")
+        await (Response("bien", media_type="text/plain", headers=CABECERAS) if vale else self.app)(scope, receive, send)
 
 
 def crear():
     bd.preparar()
+    conexiones.aplicar()
     subida.limpiar()
     R = lambda ruta, f, metodo="GET": Route(ruta, api(f), methods=[metodo])
     return Starlette(routes=[
-        *(Route(p, estatico) for p in ESTATICOS), Route("/salud", salud),
-        R("/acceso", entrar, "POST"), R("/acceso/opciones", opciones), R("/acceso/github", github),
+        *(Route(p, estatico) for p in ESTATICOS),
+        R("/acceso", entrar, "POST"), R("/acceso/primera", primera, "POST"), R("/api/conectar", conectar, "POST"), R("/acceso/opciones", opciones), R("/acceso/github", github),
         R("/acceso/github/vuelta", github_vuelta), R("/salir", salir, "POST"),
         R("/strava/conectar", strava_ida), R("/strava/vuelta", strava_vuelta),
         R("/api/datos", todo), R("/api/rutas", rutas), R("/api/actividad/{id}", detalle), R("/api/ocultas", ocultas),
@@ -367,7 +399,7 @@ def crear():
         R("/api/sincronizar", sincronizar, "POST"), R("/api/seguridad", seguridad),
         R("/api/seguridad/codigo", codigo_nuevo, "POST"), R("/api/seguridad/activar", codigo_activar, "POST"),
         R("/api/seguridad/cerrar-otras", cerrar_otras, "POST"),
-    ], middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[config.HOST, "127.0.0.1"]),
+    ], middleware=[Middleware(Salud), Middleware(TrustedHostMiddleware, allowed_hosts=[config.HOST, "127.0.0.1"]),
                    Middleware(GZipMiddleware, minimum_size=1000), Middleware(Portero)])
 
 

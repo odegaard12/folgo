@@ -114,7 +114,23 @@ def fundir(filas, reglas=None, correcciones=None):
     return a
 
 
+def _latidos():
+    """Segundos en cada pulsación, una sola vez por serie: así las zonas no obligan a releer las series enteras."""
+    with bd.abrir() as c:
+        nuevas = []
+        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND latidos IS NULL"):
+            s, h = json.loads(r["series"]), {}
+            t, p = s.get("time") or [], s.get("heartrate") or []
+            for i in range(1, min(len(t), len(p))):
+                dt = t[i] - t[i - 1]
+                if p[i] and 0 < dt < 300:      # un corte más largo es una pausa
+                    h[round(p[i])] = h.get(round(p[i]), 0) + dt
+            nuevas.append((json.dumps(h), r["fuente"], r["id"]))
+        c.executemany("UPDATE detalle SET latidos=? WHERE fuente=? AND id=?", nuevas)
+
+
 def recalcular():
+    _latidos()
     reglas, manda = bd.leer("reglas", []), bd.leer("manda")
     with bd.abrir() as c:
         filas = [dict(r) for r in c.execute("SELECT * FROM origen")]

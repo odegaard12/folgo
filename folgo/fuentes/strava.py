@@ -2,11 +2,12 @@
 import json
 
 from .. import bd, config
-from . import Limite, SinPermiso, pedir
+from . import Limite, SinPermiso, pedir, reducir
 
 API = "https://www.strava.com/api/v3"
 SERIES = "time,distance,latlng,altitude,heartrate,velocity_smooth,cadence,watts"
 POR_CICLO = 25       # detalles por ciclo: caben de sobra en 100 lecturas cada 15 min
+SERIES_POR_CICLO = 5
 
 
 def activa():
@@ -67,6 +68,7 @@ def sincronizar(completa=False):
             c.executemany("DELETE FROM origen WHERE fuente='strava' AND id=?",
                           [(i,) for i in viejos - {f["id"] for f in vistos}])
     _detalles(tok)
+    _series_que_faltan(tok)
     return len(vistos)
 
 
@@ -91,9 +93,33 @@ def _detalles(tok):
             return
 
 
+def _series_que_faltan(tok):
+    """Las zonas de pulso salen de la serie completa. Solo se pide si ningún otro registro de esa actividad la tiene."""
+    with bd.abrir() as c:
+        hay = {(r[0], r[1]) for r in c.execute("SELECT fuente,id FROM detalle WHERE series IS NOT NULL")}
+        faltan = [o[1] for r in c.execute("SELECT origenes FROM actividad WHERE pulso IS NOT NULL ORDER BY inicio DESC")
+                  if not hay & {tuple(x) for x in json.loads(r[0])} for o in json.loads(r[0]) if o[0] == "strava"]
+    for i in faltan[:SERIES_POR_CICLO]:
+        try:
+            s, lleno = _series(tok, i)
+        except Limite:
+            return
+        except RuntimeError:
+            s, lleno = {}, False           # no la tiene: se apunta vacía para no volver a pedirla
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series) VALUES('strava',?,?) "
+                      "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series", (i, json.dumps(reducir(s))))
+        if lleno:
+            return
+
+
+def _series(tok, i):
+    d, lleno = _get(tok, f"/activities/{int(i)}/streams", keys=SERIES, key_by_type="true")
+    return {k: v["data"] for k, v in d.items()}, lleno
+
+
 def series(i):
-    d, _ = _get(token(), f"/activities/{int(i)}/streams", keys=SERIES, key_by_type="true")
-    return {k: v["data"] for k, v in d.items()}
+    return _series(token(), i)[0]
 
 
 __all__ = ["activa", "canjear", "series", "sincronizar", "SinPermiso"]

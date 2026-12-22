@@ -2,6 +2,7 @@
 import json
 import math
 import random
+import shutil
 import tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -13,18 +14,24 @@ CLAVE = "folgo-de-demostracion"
 CENTRO = (40.4153, -3.6844)  # un parque público de Madrid
 
 
-def _trazo(km, az):
-    """Bucle irregular de unos `km` kilómetros."""
-    n, r = max(24, int(km * 14)), km / (2 * math.pi) / 111
-    f = [az.uniform(-.35, .35) for _ in range(4)]
-    g = az.uniform(0, 6.28)
-    la, lo = CENTRO[0] + az.uniform(-.012, .012), CENTRO[1] + az.uniform(-.015, .015)
-    pts = []
+# las rutas de siempre, en km; la forma sale del nombre, así que se repite cada vez
+RUTAS = {"Run": (5.2, 7.4, 10.1, 13.8, 17.5), "TrailRun": (8.6, 12.3, 16.4), "Ride": (24, 38, 52, 74), "Walk": (3.4, 5.1, 8.2)}
+
+
+def _trazo(deporte, km, az):
+    """Bucle irregular de unos `km` kilómetros que empieza y acaba en el parque."""
+    fijo = random.Random(f"{deporte}-{km}")
+    n, g = max(40, int(km * 14)), fijo.uniform(0, 6.28)
+    f = [fijo.uniform(-.5, .5) / (k + 1) for k in range(7)]
+    forma = []
     for i in range(n + 1):
         t = 2 * math.pi * i / n
-        q = r * (1 + sum(c * math.sin((k + 2) * t + g) for k, c in enumerate(f)))
-        pts.append((la + q * math.sin(t), lo + q * math.cos(t) / math.cos(math.radians(la))))
-    return pts
+        q = 1 + sum(c * math.sin((k + 1) * t + g * (k + 1)) for k, c in enumerate(f)) * .8
+        forma.append((q * math.sin(t + g), q * math.cos(t + g)))
+    escala = km / 111 / sum(math.dist(a, b) for a, b in zip(forma, forma[1:]))
+    y0, x0 = forma[0]
+    return [(CENTRO[0] + (y - y0) * escala + az.gauss(0, 3e-5),
+             CENTRO[1] + (x - x0) * escala / math.cos(math.radians(CENTRO[0])) + az.gauss(0, 4e-5)) for y, x in forma]
 
 
 def _series(seg, km, pulso, pts, az):
@@ -59,8 +66,8 @@ def preparar():
         carga_dia = 0
         for s in hechos:
             num += 1
-            km = {"Run": az.uniform(5, 8 + 9 * prog), "TrailRun": az.uniform(8, 17), "Ride": az.uniform(22, 40 + 45 * prog),
-                  "Walk": az.uniform(3, 9)}.get(s)
+            ruta = az.choice(RUTAS[s][:max(2, round(len(RUTAS[s]) * (.4 + .7 * prog)))]) if s in RUTAS else None
+            km = ruta and ruta * az.uniform(.99, 1.01)
             ritmo = {"Run": 345 - 45 * prog, "TrailRun": 430 - 30 * prog, "Ride": 165, "Walk": 660}.get(s)
             seg = int(km * ritmo * az.uniform(.95, 1.06)) if km else int(az.uniform(45, 100) * 60)
             pulso = {"Run": 156, "TrailRun": 151, "Ride": 134, "Walk": 101, "Padel": 131, "WeightTraining": 112,
@@ -68,10 +75,10 @@ def preparar():
             ini = datetime(d.year, d.month, d.day, az.choice([9, 10, 18, 19, 20]), az.randint(0, 59))
             if ini > datetime.now():
                 continue
-            pts = _trazo(km, az) if km else None
+            pts = _trazo(s, ruta, az) if km else None
             carga = round(seg / 3600 * ((pulso - 50) / 105) ** 2 * 100)
             carga_dia += carga
-            nombre = {"Run": ["Rodaje suave", "Series en el parque", "Tirada larga"], "TrailRun": ["Monte con amigos"],
+            nombre = {"Run": ["Rodaje suave", "Series en el parque", "Tirada larga"], "TrailRun": ["Caminos con amigos"],
                       "Ride": ["Vuelta en bici", "Bici con café"], "Walk": ["Paseo"], "Padel": ["Partido de pádel"],
                       "WeightTraining": ["Tren superior", "Pierna"], "Pilates": ["Pilates"]}[s]
             base = {"inicio": ini.isoformat(), "deporte": s, "nombre": az.choice(nombre), "seg": seg, "total": seg + 180,
@@ -96,7 +103,7 @@ def preparar():
                 for e, w in (("Press banca", 42), ("Sentadilla", 58), ("Peso muerto", 70), ("Remo", 38), ("Press militar", 26)):
                     if az.random() < .75:
                         peso = 2.5 * round((w * (1 + .45 * prog) + az.uniform(-3, 3)) / 2.5)
-                        fuerza.append((str(num), d.isoformat(), e, peso, az.choice([5, 6, 8]), peso * 8 * 4))
+                        fuerza.append((str(num), d.isoformat(), e, peso, 8, peso * 8 * 4, 0, json.dumps([[peso, 8, 0]] * 4)))
         fondo += (carga_dia - fondo) / 42
         fatiga += (carga_dia - fatiga) / 7
         t = int(az.gauss(7.3, .7) * 3600)
@@ -105,11 +112,48 @@ def preparar():
                      round(78 - 3.5 * prog + az.uniform(-.4, .4), 1) if d.weekday() == 0 else None, round(fondo, 1), round(fatiga, 1)))
     bd.guardar_origen(filas)
     with bd.abrir() as c:
-        c.executemany("INSERT INTO detalle VALUES('strava',?,?,?)", detalles)
+        c.executemany("INSERT INTO detalle(fuente,id,resumen,series) VALUES('strava',?,?,?)", detalles)
         c.executemany("INSERT INTO bienestar VALUES(?,?,?,?,?,?,?,?,?,?,?)", bien)
-        c.executemany("INSERT OR REPLACE INTO fuerza VALUES(?,?,?,?,?,?)", fuerza)
+        c.executemany("INSERT OR REPLACE INTO fuerza VALUES(?,?,?,?,?,?,?,?)", fuerza)
     ya = int(datetime.now().timestamp())
     bd.guardar("estado", {k: {"bien": ya, "error": None} for k in ("strava", "intervals", "hevy")})
     bd.guardar("demo", True)
     unir.recalcular()
     print(f"\n  Demostración en {config.URL}  ·  contraseña: {CLAVE}\n", flush=True)
+
+
+SIN_SERVIDOR = """globalThis.FOLGO_HOY = '%s';
+{ // demostración sin servidor: las respuestas salen de ficheros y no se guarda nada
+  const de = globalThis.fetch.bind(globalThis), J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } }); let fichas;
+  globalThis.fetch = async (u, o) => {
+    if (typeof u !== 'string' || !u.startsWith('/')) return de(u, o);
+    if (o?.method === 'POST') return J({ error: 'Esto es una demostración: aquí no se guarda nada.' }, 403);
+    if (u.startsWith('/api/actividad/')) { fichas ||= de('api/fichas.json').then(r => r.json()); return J((await fichas)[decodeURIComponent(u.slice(15))] ?? null) }
+    const fijo = { '/api/ocultas': [], '/api/seguridad': { sesiones: [], codigo: true }, '/api/importar': { fase: 'nada' } }[u];
+    return fijo ? J(fijo) : de(u.slice(1) + '.json');
+  };
+}
+"""
+
+
+def web(ruta):
+    """La demostración como página estática, para publicarla sin servidor."""
+    from . import datos
+    preparar()
+    d, base = Path(ruta), Path(__file__).parent / "web"
+    shutil.copytree(base, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("acceso.*", "sw.js", "*.webmanifest"))
+    (d / "api").mkdir(exist_ok=True)
+    escribe = lambda n, x: (d / "api" / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    t = datos.todo()
+    escribe("datos", {**t, "conexiones": {k: "servidor" for k in t["estado"]}, "trabajando": False})
+    escribe("rutas", datos.rutas())
+    escribe("fichas", {a["id"]: datos.detalle(a["id"]) for a in t["acts"]})
+    (d / "demo.js").write_text(SIN_SERVIDOR % datetime.now().isoformat(timespec="seconds"), "utf-8")
+    h = (d / "index.html").read_text("utf-8")
+    for a, b in (('<html lang="es">', '<html lang="es" data-demo>'), ('<link rel="preload" href="/api/datos" as="fetch" crossorigin>', ""),
+                 ('<link rel="manifest" href="/manifiesto.webmanifest" crossorigin="use-credentials">', ""),
+                 ('<script src="/js/tema.js">', '<script src="demo.js"></script><script src="/js/tema.js">'),
+                 ('"/', '"')):
+        assert a in h, a
+        h = h.replace(a, b)
+    (d / "index.html").write_text(h, "utf-8")

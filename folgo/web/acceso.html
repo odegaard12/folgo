@@ -9,12 +9,21 @@
 <svg id="aro" viewBox="0 0 420 420" aria-hidden="true"></svg>
 <div>
 <h1>folgo</h1>
-<p id="falta" hidden>Todavía no hay contraseña. Ponla desde el servidor con <code>python -m folgo contrasena</code>.</p>
+<form id="p" method="post" hidden>
+<p class="intro">Primera vez. Pon la contraseña con la que vas a entrar.</p>
+<input type="text" name="usuario" value="folgo" autocomplete="username" hidden>
+<label for="inicial">Código de instalación</label><input id="inicial" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required placeholder="XXXX-XXXX-XXXX" aria-describedby="donde">
+<p id="donde" class="pista">Sale al arrancar. Para verlo: <code>docker compose logs folgo</code></p>
+<label for="nueva">Contraseña nueva</label><div class="ver"><input id="nueva" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-describedby="largo"><button type="button" aria-pressed="false" aria-label="Ver la contraseña">Ver</button></div>
+<p id="largo" class="pista">Al menos 12 caracteres. Mejor una frase o la que te proponga el navegador.</p>
+<p class="error" role="alert"></p>
+<button type="submit">Empezar</button>
+</form>
 <form id="f" method="post" hidden>
 <input type="text" name="usuario" value="folgo" autocomplete="username" hidden>
-<label for="clave">Contraseña</label><div class="ver"><input id="clave" type="password" autocomplete="current-password" required maxlength="1024"><button type="button" id="ver" aria-pressed="false" aria-label="Ver la contraseña">Ver</button></div>
+<label for="clave">Contraseña</label><div class="ver"><input id="clave" type="password" autocomplete="current-password" required maxlength="1024"><button type="button" aria-pressed="false" aria-label="Ver la contraseña">Ver</button></div>
 <div id="doble" hidden><label for="codigo">Código de tu aplicación</label><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></div>
-<p id="error" role="alert"></p>
+<p id="error" class="error" role="alert"></p>
 <button type="submit">Entrar</button>
 </form>
 <a id="github" href="/acceso/github" hidden>Entrar con GitHub</a>

@@ -1,17 +1,17 @@
-import { h, pon, $, num, iso, NHOY, HOY, MES, FAM, color, hm, fecha, suma, nf } from './util.js';
+import { h, pon, $, num, iso, NHOY, HOY, MES, FAM, color, hm, fecha, suma, nf, plural } from './util.js';
 
 /* La roda: un año entero en un círculo. Cada radio es un día y su largo, el tiempo de deporte. */
-export function roda(el, acts, abrir) {
+export function roda(el, acts, abrir, alAnio) {
   let anio = +HOY.slice(0, 4), solo = null, sel = null;
   const primero = +acts[0].t.slice(0, 4), porDia = new Map();
   acts.forEach(a => { const n = num(a.t); porDia.has(n) ? porDia.get(n).push(a) : porDia.set(n, [a]) });
   const R0 = 96, R1 = 188, C = 210, orden = Object.keys(FAM);
   const tope = Math.max(90, [...porDia.values()].map(l => suma(l, a => a.m / 60)).sort((a, b) => a - b)[Math.floor(porDia.size * .985)]), largo = m => Math.sqrt(Math.min(m, tope) / tope) * (R1 - R0), P = (r, g) => `${(C + r * Math.sin(g)).toFixed(1)},${(C - r * Math.cos(g)).toFixed(1)}`;
-  pon(el, h`<div class="roda-cab"><button class="plano" data-a="-1" aria-label="Año anterior">&lsaquo;</button><strong></strong><button class="plano" data-a="1" aria-label="Año siguiente">&rsaquo;</button></div><svg viewBox="0 0 420 420" tabindex="0" role="img"></svg><div class="chips"></div>`);
+  pon(el, h`<div class="roda-cab"><button class="plano" data-a="-1" aria-label="Año anterior">&lsaquo;</button><strong></strong><button class="plano" data-a="1" aria-label="Año siguiente">&rsaquo;</button></div><svg viewBox="0 0 420 420" tabindex="0" role="img"></svg><div class="chips"></div><p class="abajo"><button class="boton" data-anio></button></p>`);
   const svg = $('svg', el);
   function pinta(anima) {
     const n0 = num(anio + '-01-01'), N = num(anio + 1 + '-01-01') - n0, G = 2 * Math.PI / N, cols = Object.fromEntries(orden.map(f => [f, color(f)]));
-    $('strong', el).textContent = anio; $('[data-a="-1"]', el).disabled = anio <= primero; $('[data-a="1"]', el).disabled = anio >= +HOY.slice(0, 4);
+    $('strong', el).textContent = anio; $('[data-anio]', el).textContent = `Tu ${anio} en imágenes`; $('[data-a="-1"]', el).disabled = anio <= primero; $('[data-a="1"]', el).disabled = anio >= +HOY.slice(0, 4);
     let s = `<circle class="aro" cx="${C}" cy="${C}" r="${R0 - 4}"/>`; const delAnio = [];
     for (let d = 0; d < N; d++) {
       const l = (porDia.get(n0 + d) || []); delAnio.push(...l);
@@ -22,7 +22,7 @@ export function roda(el, acts, abrir) {
     MES.forEach((m, i) => { const g = (num(`${anio}-${String(i + 1).padStart(2, '0')}-01`) - n0) * G, k = g + 15 * Math.PI / 180, [x, y] = P(202, k).split(','); s += `<path class="mes" d="M${P(R0 - 4, g)}L${P(R0 - 10, g)}"/><text x="${x}" y="${+y + 4}" text-anchor="middle">${m}</text>` });
     if (n0 + N > NHOY && n0 <= NHOY) { const g = (NHOY - n0 + .5) * G; s += `<circle class="hoy" cx="${P(R0 - 4, g).split(',')[0]}" cy="${P(R0 - 4, g).split(',')[1]}" r="4"/>` }
     svg.innerHTML = s + '<path class="aguja" visibility="hidden"/><g class="centro"></g>';
-    svg.setAttribute('aria-label', `Año ${anio}: ${delAnio.length} actividades. Usa las flechas para recorrer los días.`);
+    svg.setAttribute('aria-label', `Año ${anio}: ${plural(delAnio.length, 'actividad', 'actividades')}. Usa las flechas para recorrer los días.`);
     svg.classList.remove('entra'); if (anima) { void svg.offsetWidth; svg.classList.add('entra') }
     const fs = orden.filter(f => delAnio.some(a => a.f === f));
     pon($('.chips', el), fs.map(f => h`<button data-f="${f}" aria-pressed="${solo === f}"><i style="background:${cols[f]}"></i>${FAM[f]}</button>`));
@@ -38,9 +38,9 @@ export function roda(el, acts, abrir) {
   }
   function centro(n, l) {
     const v = l.filter(a => !solo || a.f === solo), t = suma(v, a => a.m), km = suma(v, a => a.km);
-    const lin = n == null ? [`${Math.round(t / 3600)} h`, `${v.length} actividades`, km ? `${nf(km)} km` : ''] : [v.length ? hm(t) : 'Descanso', fecha(iso(n)), v.length === 1 ? v[0].n.slice(0, 22) : v.length ? `${v.length} actividades` : ''];
+    const lin = n == null ? [`${Math.round(t / 3600)} h`, plural(v.length, 'actividad', 'actividades'), km ? `${nf(km)} km` : ''] : [v.length ? hm(t) : 'Descanso', fecha(iso(n)), v.length === 1 ? v[0].n.slice(0, 22) : v.length ? `${v.length} actividades` : ''];
     pon($('.centro', svg), h`<text class="gordo" x="${C}" y="${C + 4}" text-anchor="middle">${lin[0]}</text><text x="${C}" y="${C + 28}" text-anchor="middle">${lin[1]}</text><text x="${C}" y="${C + 46}" text-anchor="middle">${lin[2]}</text>`);
   }
-  el.onclick = e => { const a = e.target.closest('[data-a]'), f = e.target.closest('[data-f]'); if (a) { anio += +a.dataset.a; sel = null; pinta(true) } if (f) { solo = solo === f.dataset.f ? null : f.dataset.f; pinta() } };
+  el.onclick = e => { if (e.target.closest('[data-anio]')) return alAnio(anio); const a = e.target.closest('[data-a]'), f = e.target.closest('[data-f]'); if (a) { anio += +a.dataset.a; sel = null; pinta(true) } if (f) { solo = solo === f.dataset.f ? null : f.dataset.f; pinta() } };
   pinta(true);
 }

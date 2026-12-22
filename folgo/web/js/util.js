@@ -20,7 +20,7 @@ export const DIA = 864e5, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul'
   SEM = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 export const num = s => Date.UTC(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)) / DIA;
 export const iso = n => new Date(n * DIA).toISOString().slice(0, 10);
-const ya = new Date();
+const ya = new Date(globalThis.FOLGO_HOY ?? Date.now());   // la demostración publicada tiene la fecha fija
 export const HOY = `${ya.getFullYear()}-${String(ya.getMonth() + 1).padStart(2, '0')}-${String(ya.getDate()).padStart(2, '0')}`, NHOY = num(HOY);
 export const ds = n => (n + 3) % 7;                       // día de la semana, lunes = 0
 export const lunes = n => n - ds(n);
@@ -55,3 +55,4 @@ export const globo = (e, x) => {
 };
 export const guardado = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 export const recordar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export const plural = (n, a, b) => `${nf(n)} ${n === 1 ? a : b}`;

@@ -13,9 +13,14 @@ def activa():
     return bool(config.INTERVALS_CLAVE)
 
 
-def _get(ruta, **p):
-    cab = {"Authorization": "Basic " + base64.b64encode(f"API_KEY:{config.INTERVALS_CLAVE}".encode()).decode()}
+def _get(ruta, clave=None, **p):
+    cab = {"Authorization": "Basic " + base64.b64encode(f"API_KEY:{clave or config.INTERVALS_CLAVE}".encode()).decode()}
     return pedir(API + ruta, p, cab)[0]
+
+
+def probar(clave):
+    """Falla si la clave no vale."""
+    _get(f"/athlete/{config.INTERVALS_ATLETA}", clave)
 
 
 def fila(a):

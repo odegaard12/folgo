@@ -1,7 +1,8 @@
-import { h, pon, $, $$, api, fecha, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar } from './util.js';
-import { graf } from './graficas.js';
+import { h, pon, $, $$, api, fecha, corta, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar } from './util.js';
+import { graf, bloque } from './graficas.js';
 import { Mapa, decodificar, aMundo } from './mapa.js';
 import { D } from './paginas.js';
+import { comparteLienzo } from './anio.js';
 
 const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico' };
 let alCambiar = () => { }; export const cambios = f => { alCambiar = f };
@@ -26,6 +27,11 @@ export async function abrir(id) {
   detalle(a, d);
 }
 
+/* 3 series iguales se leen mejor como «3 × 10 · 35 kg» que repetidas */
+const series = s => { const t = s.map(([p, r, d]) => `${r || ''}${r && d ? ' en ' : ''}${d ? d + ' s' : ''}${p ? ` · ${nf(p, 1)} kg` : ''}`), o = []; t.forEach(x => o.at(-1)?.[1] === x ? o.at(-1)[0]++ : o.push([1, x])); return o.map(([n, x]) => h`<span class="serie">${n} × ${x}</span>`) };
+const kilos = e => { const v = suma(e, q => suma(q[1], s => s[0] * s[1])); return v ? `${nf(v)} kg movidos` : '' };
+const puesto = (v, id) => { const o = v.slice().sort((x, y) => x[2] / x[3] - y[2] / y[3]), k = o.findIndex(q => q[0] === id) + 1; return `${v.length} veces; esta es ${k === 1 ? 'la más rápida' : k === v.length ? 'la más lenta' : `la ${k}.ª más rápida`}` };
+
 function detalle(a, d) {
   const s = d.series, pts = s?.latlng?.length > 1 ? aMundo(s.latlng) : d.traza ? aMundo(decodificar(d.traza)) : null; a.pts = pts;
   const vel = s?.velocity_smooth, esBici = a.f === 'bici', suav = (v, k = 4) => v.map((_, i) => { const w = v.slice(Math.max(0, i - k), i + k + 1); return suma(w, q => q || 0) / w.length });
@@ -35,6 +41,8 @@ function detalle(a, d) {
   const zT = suma(zt, x => x), pm = Math.max(...d.parciales.map(p => p[0] / p[1]), 0), pq = d.parciales.filter(p => p[0] > 200);
   pon('#det', h`${pts ? h`<section><div class="cab"><h3>Ruta</h3>${capas.length && s.latlng ? h`<div class="modos" id="capa">${capas.slice(0, 3).map((c, i) => h`<button data-c="${i}" aria-pressed="${!i}">${c[0]}</button>`)}</div>` : ''}</div><div id="fmapa"></div></section>` : ''}
 ${capas.length ? h`<section>${capas.map((c, i) => h`<div class="cab" style="margin:${i ? 16 : 0}px 0 2px"><h3>${c[0]}</h3></div><div id="c${i}" class="graf"></div>`)}</section>` : d.aviso ? h`<section><p class="nota">${d.aviso}</p></section>` : ''}
+${d.ejercicios.length ? h`<section><div class="cab"><h3>Ejercicios</h3><span class="gris">${kilos(d.ejercicios)}</span></div><table><tbody>${d.ejercicios.map(([n, s]) => h`<tr><td>${n}</td><td class="n parte">${series(s)}</td></tr>`)}</tbody></table></section>` : ''}
+${d.veces.length ? h`<section><div class="cab"><h3>Esta ruta</h3><span class="gris">${puesto(d.veces, a.id)}</span></div><div id="veces"></div></section>` : ''}
 ${zT ? h`<section><div class="cab"><h3>Zonas de pulso</h3><span class="gris">sobre un máximo de ${mx} ppm</span></div><ul class="zonas">${Z.map((z, i) => h`<li><span>${z[0]}</span><div class="barra"><i style="width:${zt[i] / zT * 100}%"></i></div><span>${hm(zt[i])}</span></li>`)}</ul></section>` : ''}
 ${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a kilómetro</h3><ul class="zonas">${pq.map((p, i) => h`<li><span>${p[0] > 990 ? i + 1 : nf(i + p[0] / 1000, 1)} <span class="gris">${p[2] ? nf(p[2]) + ' ppm' : ''}</span></span><div class="barra"><i style="width:${p[0] / p[1] / pm * 100}%;background:var(--raqueta)"></i></div><span>${esBici ? nf(p[0] / p[1] * 3.6, 1) + ' km/h' : reloj(p[1] / p[0] * 1000)}</span></li>`)}</ul></section>` : ''}
 <section><div class="cab"><h3>De dónde sale</h3>${d.origenes.length > 1 ? h`<span class="gris">${d.origenes.length} registros unidos</span>` : ''}</div><div class="desliza"><table><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Km</th><th class="n">Pulso</th><th class="n">Kcal</th></tr></thead><tbody>${d.origenes.map(o => h`<tr><td>${FU[o.fuente] || o.fuente} <span class="gris">${o.aparato || ''}</span>${o.fuente === 'strava' ? h` <a class="gris" target="_blank" rel="noopener" href="https://www.strava.com/activities/${o.id}">abrir</a>` : ''}</td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${reloj(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) : ''}</td><td class="n">${o.pulso || ''}</td><td class="n">${o.kcal || ''}</td></tr>`)}</tbody></table></div></section>
@@ -44,6 +52,8 @@ ${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a 
   $('[data-oculta]', fic).onclick = () => manda({ oculta: true }, 'Oculta. Puedes recuperarla en Datos.');
   let M; const pinta = i => { const v = capas[i][1], o = v.filter(q => q).slice().sort((x, y) => x - y), lo = o[Math.floor(o.length * .05)], hi = o[Math.floor(o.length * .95)], ca = color('raqueta'), cb = color('correr'); M.rutas[0].tramos = v.map(q => mezcla(Math.max(0, Math.min(1, (q - lo) / (hi - lo || 1))), ca, cb)); M.pinta() };
   if (pts) { M = new Mapa($('#fmapa'), { fijo: true }); M.rutas = [{ f: a.f, pts }]; M.encuadra(M.rutas); if (s?.latlng && capas.length) { pinta(0); $('#capa').onclick = e => { const b = e.target.closest('button'); if (b) { $$('button', b.parentNode).forEach(q => q.setAttribute('aria-pressed', q === b)); pinta(+b.dataset.c) } } } }
+  if (d.veces.length) bloque($('#veces'), { titulo: 'Tiempo en cada vez', alto: 150, x: d.veces.map(v => corta(v[1])), rotulo: i => fecha(d.veces[i][1]), fmt: q => hm(q * 60), eje: q => nf(q) + ' min', alPulsar: i => d.veces[i][0] !== a.id && abrir(d.veces[i][0]),
+    series: [{ n: 'Otras veces', color: 'var(--linea2)', tipo: 'barra', y: d.veces.map(v => v[0] === a.id ? 0 : v[2] / 60) }, { n: 'Esta', color: `var(--${a.f})`, tipo: 'barra', y: d.veces.map(v => v[0] === a.id ? v[2] / 60 : 0) }] });
   if (capas.length) {
     const km = s.distance && a.km, x = s.time.map((t, i) => km ? nf(s.distance[i] / 1000, 1) : reloj(t));
     capas.forEach((c, i) => graf($('#c' + i), { titulo: c[0], alto: 130, x, libre: true, hueco: 99, eje: c[0] === 'Ritmo' ? q => q > .4 ? reloj(1000 / q) : '' : q => nf(q), rotulo: k => km ? `${nf(s.distance[k] / 1000, 2)} km · ${reloj(s.time[k])}` : reloj(s.time[k]), alPasar: k => { if (M && s.latlng) { M.punto = k == null ? null : pts[k]; M.pide() } }, series: [{ n: c[0], color: c[2], y: c[1].map(q => q || (c[0] === 'Pulso' ? null : q)), tipo: c[0] === 'Altitud' ? 'area' : 'linea', fmt: c[3] }] }));
@@ -61,6 +71,6 @@ function comparte(a) {
   [['Tiempo', hm(a.m)], a.km ? ['Distancia', nf(a.km, 1) + ' km'] : ['Calorías', nf(a.c)], a.km ? [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)] : ['Carga', nf(a.l)]].forEach(([t, v], i) => { const x = 80 + i * 320; g.fillStyle = '#f1f2f3'; g.font = `680 62px ${F}`; g.fillText(v, x, 1580, 290); g.fillStyle = '#a0a5ab'; g.font = `400 34px ${F}`; g.fillText(t, x, 1632) });
   g.fillStyle = '#f1f2f3'; g.font = `720 48px ${F}`; g.fillText('folgo', 80, 1800);
   const el = $('.compartir', fic); el.hidden = false; pon(el, h`<section><p class="nota" style="margin-bottom:14px">Lista para una historia. Lleva la forma de la ruta sin mapa, pulso ni hora.</p><button class="boton lleno">Compartir imagen</button></section>`); $('section', el).prepend(c);
-  $('button', el).onclick = () => c.toBlob(async b => { const f = new File([b], 'folgo.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { }); const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'folgo.png'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000) });
+  $('button', el).onclick = () => comparteLienzo(c, 'folgo.png');
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

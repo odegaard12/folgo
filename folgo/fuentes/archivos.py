@@ -486,7 +486,7 @@ class Importacion:
         bd.guardar_origen([f for f, _ in pares])
         with bd.abrir() as c:
             c.executemany("INSERT INTO detalle(fuente,id,series) VALUES('archivo',?,?) "
-                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series",
+                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL",
                           [(f["id"], json.dumps(s)) for f, s in pares if s])
         self.r["actividades"] += len(pares)
         self.r["nuevas"] += len({f["id"] for f in nuevas})

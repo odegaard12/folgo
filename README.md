@@ -1,53 +1,78 @@
 # folgo
 
-Tu deporte en un solo sitio: un panel personal, autoalojado y privado que junta Strava, intervals.icu y Hevy, une los entrenos repetidos y te lo enseña de forma que apetezca mirarlo.
+**Todo tu deporte en un sitio tuyo.** Panel personal y autoalojado que junta Strava, intervals.icu, Hevy y el zip de tu reloj, une los entrenos repetidos y te lo enseña de forma que apetezca mirarlo.
 
-*Folgo* es «aliento» en gallego.
+[Ver la web](https://odegaard12.github.io/folgo/) · [Probar la demostración](https://odegaard12.github.io/folgo/demo/) · [Instalarlo](#instalarlo)
 
-![Portada con el año en un círculo](docs/hoy.jpg)
+![Portada con el año en un círculo](docs/hoy.webp)
 
-## Qué hace
-
-- **Importa directamente** de Strava, intervals.icu y Hevy cada 15 minutos, solo en lectura.
-- **Lee archivos**: entrenos sueltos (FIT, TCX, GPX) y el zip que descargas de Garmin, Strava, Xiaomi, Huawei o Amazfit, aunque lleve clave.
-- **Une los duplicados**: el mismo entreno grabado por dos relojes o llegado por dos fuentes cuenta una vez. Reconoce también registros con la hora desfasada. Si las fuentes no coinciden, te lo enseña para que decidas, y nunca toca el original.
-- **Hoy**: qué te conviene hacer según tu carga, sueño y variabilidad; la semana, los objetivos y el año entero en un círculo que se recorre con el dedo.
-- **Mapa** de todas tus rutas, con vista de calor y reproducción en el tiempo.
-- **Tendencias**: volumen, forma, año contra año, comparación de periodos y eficiencia corriendo.
-- **Cuerpo**: sueño por fases, HRV con tu rango normal, pulso en reposo, pasos y peso.
-- **Récords**: mejores esfuerzos reales, número de Eddington, hitos y progreso de fuerza.
-- **Ficha de cada actividad** con la ruta coloreada por pulso, ritmo o altitud, zonas, parciales y una imagen lista para compartir que no enseña dónde fue.
-
-| | |
-|---|---|
-| ![Ficha de una actividad](docs/ficha.jpg) | ![Tendencias](docs/tendencias.jpg) |
-
-Todas las capturas son de la demostración, con datos inventados.
-
-## Probarlo sin conectar nada
-
-```sh
-pip install -r requisitos.txt
-python -m folgo demo
-```
-
-Abre <http://localhost:8080>. La contraseña de la demostración sale en la consola.
+*Folgo* es «aliento» en gallego. The interface is in Spanish only for now; issues in English are welcome.
 
 ## Instalarlo
 
+Hace falta Docker con Compose 2.24 o posterior. Sirve para PC y para Raspberry Pi de 64 bits.
+
 ```sh
-cp .env.ejemplo .env          # rellena tus claves
-mkdir -m 700 datos            # tiene que ser del usuario 1000
-docker compose build
-docker compose run --rm folgo contrasena
+curl -O https://raw.githubusercontent.com/odegaard12/folgo/main/docker-compose.yml
 docker compose up -d
+docker compose logs folgo
 ```
 
-Pon delante un proxy con https (Caddy, Nginx, Cloudflare Tunnel…) que apunte al puerto 8080 e indica en `FOLGO_CABECERA_IP` la cabecera con la IP real del visitante. Después entra y pulsa **Datos → Conectar** para autorizar Strava. En los ajustes de tu aplicación de Strava, el dominio de retorno tiene que ser el de tu panel.
+1. La última orden enseña un código de instalación. Abre <http://localhost:8080>, escríbelo y pon tu contraseña.
+2. Conecta una fuente desde la propia página. Folgo te guía y comprueba que la clave vale.
+3. Espera un minuto o dos: tus actividades aparecen solas.
 
-Para entrar con GitHub, crea una [OAuth App](https://github.com/settings/developers) con la dirección de retorno `https://TU_DOMINIO/acceso/github/vuelta` y rellena las tres variables `GITHUB_`.
+No hay que editar ningún fichero. Si Docker está en otro equipo, entra primero con un túnel (`ssh -L 8080:localhost:8080 tu-servidor`) o ponle https como se explica abajo.
 
-### Importar archivos
+### Qué necesita cada fuente
+
+| Fuente | Qué trae | Qué pide |
+|---|---|---|
+| intervals.icu | Entrenos de tu reloj, sueño, HRV, reposo, pasos y peso | Cuenta gratuita |
+| Strava | Entrenos, rutas, pulso y mejores marcas | Suscripción: desde junio de 2026 Strava la exige para conectar aplicaciones propias |
+| Hevy | Ejercicios, series, kilos y repeticiones | Hevy Pro |
+| Archivos | Lo que traiga el zip de tu marca, o entrenos en FIT, TCX y GPX | Nada |
+
+Sin pagar nada: conecta tu reloj a intervals.icu y Folgo lo lee de ahí. Lo que intervals.icu recibe de Strava no se puede leer desde fuera; por eso conviene conectar el reloj directamente.
+
+### Abrirlo desde el móvil
+
+Fuera de `localhost`, Folgo solo funciona con https. Crea un fichero `.env` junto a `docker-compose.yml` con tu dirección:
+
+```sh
+FOLGO_URL=https://deporte.example.com
+FOLGO_CABECERA_IP=X-Forwarded-For
+```
+
+Aplícalo con `docker compose up -d` y elige cómo llegar:
+
+- **Tailscale**, solo para tus aparatos y sin abrir puertos: `tailscale serve --bg 8080`. `FOLGO_URL` es la dirección que te enseña.
+- **Caddy**, con dominio propio: `deporte.example.com { reverse_proxy 127.0.0.1:8080 }` en el Caddyfile.
+- **Cloudflare Tunnel**: apúntalo a `http://localhost:8080` y usa `FOLGO_CABECERA_IP=CF-Connecting-IP`.
+
+La cabecera importa: lleva la IP real de quien entra y sin ella el límite de intentos sería común a todo el mundo.
+
+Después, **instálalo como aplicación**: en Android, Datos → Instalar; en iPhone, Compartir → Añadir a pantalla de inicio. Sin conexión enseña lo último que cargó.
+
+## Qué hace
+
+| | |
+|---|---|
+| ![Ficha de una actividad](docs/ficha.webp) | ![Tendencias](docs/tendencias.webp) |
+| ![Mapa de rutas](docs/mapa.webp) | ![Cuerpo](docs/cuerpo.webp) |
+
+- **Hoy**: qué te conviene hacer según tu carga, sueño y variabilidad; la semana, los objetivos y el año entero en un círculo que se recorre con el dedo.
+- **Une los repetidos**: el mismo entreno grabado por dos relojes o llegado por dos sitios cuenta una vez, aunque tenga la hora desfasada. Si las fuentes no coinciden, te lo enseña para que decidas. El original no se toca.
+- **Mapa** de todas tus rutas, con vista de calor y reproducción en el tiempo.
+- **Tendencias**: volumen, forma, intensidad por zonas de pulso, año contra año, comparación de periodos y eficiencia corriendo.
+- **Cuerpo**: sueño por fases, HRV con tu rango normal, pulso en reposo, pasos y peso.
+- **Récords**: mejores esfuerzos, número de Eddington, hitos y progreso de fuerza.
+- **Ficha de cada actividad**: ruta coloreada por pulso, ritmo o altitud, zonas, parciales, ejercicios de Hevy y las otras veces que has hecho esa misma ruta.
+- **Tu año en imágenes**: seis láminas verticales para compartir, sin mapas ni datos de salud.
+
+Todas las capturas son de la demostración, con datos inventados. Para verla en tu equipo: `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/odegaard12/folgo:1 demo`. La contraseña sale en la consola.
+
+## Importar archivos
 
 Desde **Datos → Importar archivos**, o en el servidor si pesan mucho:
 
@@ -66,26 +91,43 @@ docker compose run --rm -v /ruta/exportacion.zip:/e.zip:ro folgo importar /e.zip
 
 Lo importado completa lo que falta y nunca pisa lo que llega de Strava, intervals.icu o Hevy. Importar dos veces lo mismo no duplica nada. El archivo subido se borra al terminar y la clave no se guarda.
 
-### Si vienes de Dreeve o Statistics for Strava
+Si vienes de Dreeve o Statistics for Strava:
 
 ```sh
 docker compose run --rm -v /ruta/a/dreeve.db:/dreeve.db:ro folgo importar-dreeve /dreeve.db
 ```
 
+## Cuidarlo
+
+| Para | Orden |
+|---|---|
+| Actualizar | `docker compose pull && docker compose up -d` |
+| Hacer una copia | `docker compose exec folgo python -m folgo copia` y `docker compose cp folgo:/datos/copia.db .` |
+| Cambiar la contraseña | `docker compose exec folgo python -m folgo contrasena` |
+| Quitar el segundo factor si pierdes el móvil | `docker compose exec folgo python -m folgo quitar-codigo` |
+| Ver qué pasa | `docker compose logs folgo` |
+
+La copia lleva tus datos de salud y las claves que hayas conectado: guárdala como guardarías una contraseña.
+
+En [`.env.ejemplo`](.env.ejemplo) están todas las opciones, como entrar con GitHub, la zona horaria o dejar las claves fijas en el servidor. Lo que pongas ahí manda sobre lo que se conecte desde la web.
+
+**Si vienes de la 1.0**, tus datos estaban en la carpeta `datos/` y ahora van en un volumen de Docker. Para seguir con la carpeta, crea `docker-compose.override.yml` con `services: {folgo: {volumes: ["./datos:/datos"]}}`.
+
 ## Seguridad
 
 - Un solo dueño: no hay registro de usuarios. Sin sesión solo se ve la página de entrada.
+- La primera contraseña pide el código que sale en la consola, así nadie se adelanta mientras lo instalas.
 - Contraseña con scrypt, segundo factor opcional (TOTP, cada código vale una vez) y GitHub con PKCE y lista de cuentas por número.
 - Cinco intentos cada 15 minutos por IP. Sesiones revocables; en la base solo se guarda su huella.
-- Política de contenido estricta, sin código de terceros en la página. Lo único externo son las teselas de OpenStreetMap, que reciben la zona del mapa que miras.
-- Las claves van en `.env` y los datos en `datos/`; ambos están fuera del repositorio. **Son datos de salud: no subas esa carpeta a ningún sitio.**
+- Política de contenido estricta, sin código de terceros ni estadísticas. Lo único externo son las teselas de OpenStreetMap, que reciben la zona del mapa que miras.
+- Las claves que conectas se guardan en tu base y no vuelven a salir hacia el navegador.
+- El modo sin conexión guarda la última vista en el móvil. Al salir de la sesión se borra.
 
-Si pierdes el móvil del segundo factor: `docker compose run --rm folgo quitar-codigo`.
+¿Has encontrado un fallo de seguridad? Cuéntalo en privado desde [Security](https://github.com/odegaard12/folgo/security/advisories/new).
 
 ## Límites
 
 - Strava deja 1.000 lecturas al día. Las calorías y los mejores esfuerzos se piden de 25 en 25, así que un historial largo tarda unas horas en completarse.
-- Strava no permite reenviar sus datos a través de intervals.icu; por eso se conectan los dos.
 - Los consejos son orientativos y no sustituyen a un profesional.
 
 ## Desarrollo
@@ -93,8 +135,10 @@ Si pierdes el móvil del segundo factor: `docker compose run --rm folgo quitar-c
 Python con Starlette y SQLite; la interfaz es JavaScript sin dependencias ni compilación.
 
 ```sh
-pip install httpx pytest
+pip install -r requisitos.txt httpx pytest
+python -m folgo demo          # http://localhost:8080 con datos inventados
 python -m pytest pruebas
+docker compose build          # la imagen, desde tu copia
 ```
 
 Licencia MIT. Mapas © colaboradores de OpenStreetMap.

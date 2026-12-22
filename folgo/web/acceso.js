@@ -5,17 +5,20 @@ const az = () => (r = r * 16807 % 2147483647) / 2147483647;
 for (let i = 0; i < 180; i++) { const g = i * Math.PI / 90, a = 92, b = a + 14 + az() * 95 * (az() < .3 ? .3 : 1), p = x => `${210 + x * Math.sin(g)},${210 - x * Math.cos(g)}`; s += `<path d="M${p(a)}L${p(b)}" stroke="${cs[Math.floor(az() * cs.length)]}"/>` }
 $('#aro').innerHTML = s;
 const o = await (await fetch('/acceso/opciones')).json();
-$('#github').hidden = !o.github; $('#falta').hidden = o.clave; $('#f').hidden = !o.clave; $('#doble').hidden = !o.codigo; $('#codigo').required = o.codigo;
+$('#github').hidden = !o.github; $('#f').hidden = !o.clave; $('#p').hidden = !o.estrenar; $('#doble').hidden = !o.codigo; $('#codigo').required = o.codigo;
 const e = new URLSearchParams(location.search).get('error');
 if (e) $('#error').textContent = e === 'github' ? 'Esa cuenta de GitHub no tiene permiso o la entrada ha caducado.' : 'Demasiados intentos. Espera 15 minutos.';
-if (o.clave && matchMedia('(pointer:fine)').matches) $('#clave').focus();   // en el móvil taparía media pantalla con el teclado
-$('#ver').onclick = () => { const c = $('#clave'), v = c.type === 'password'; c.type = v ? 'text' : 'password'; $('#ver').textContent = v ? 'Ocultar' : 'Ver'; $('#ver').setAttribute('aria-pressed', v); c.focus() };
-$('#f').onsubmit = async ev => {
-  ev.preventDefault(); const b = $('[type=submit]'); $('#clave').type = 'password'; $('#ver').textContent = 'Ver'; b.disabled = true; $('#error').textContent = '';
+if (matchMedia('(pointer:fine)').matches) $(o.estrenar ? '#inicial' : '#clave').focus();   // en el móvil taparía media pantalla con el teclado
+const tapa = (b, ver) => { b.previousElementSibling.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Ver'; b.setAttribute('aria-pressed', ver) };
+document.querySelectorAll('.ver button').forEach(b => b.onclick = () => { tapa(b, b.previousElementSibling.type === 'password'); b.previousElementSibling.focus() });
+const envia = (form, ruta, datos, alFallar) => form.onsubmit = async ev => {
+  ev.preventDefault(); const b = form.querySelector('[type=submit]'), er = form.querySelector('.error'); tapa(form.querySelector('.ver button'), false); b.disabled = true; er.textContent = '';
   try {
-    const r = await fetch('/acceso', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clave: $('#clave').value, codigo: $('#codigo').value }) });
+    const r = await fetch(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos()) });
     if (r.ok) return location.replace('/');
-    $('#error').textContent = (await r.json()).error;
-  } catch { $('#error').textContent = 'No hay conexión con el servidor.' }
-  b.disabled = false; $('#codigo').value = ''; $('#clave').select();
+    er.textContent = (await r.json()).error;
+  } catch { er.textContent = 'No hay conexión con el servidor.' }
+  b.disabled = false; alFallar();
 };
+envia($('#f'), '/acceso', () => ({ clave: $('#clave').value, codigo: $('#codigo').value }), () => { $('#codigo').value = ''; $('#clave').select() });
+envia($('#p'), '/acceso/primera', () => ({ codigo: $('#inicial').value, clave: $('#nueva').value }), () => $('#inicial').select());

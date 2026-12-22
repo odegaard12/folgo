@@ -1,0 +1,19 @@
+/* Sin conexión se ve lo último que se cargó. Con conexión manda siempre el servidor: aquí nunca se sirve algo viejo. */
+const C = 'folgo';
+addEventListener('install', () => skipWaiting());
+addEventListener('activate', e => e.waitUntil(clients.claim()));
+addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(acceso|strava|salud|api\/(seguridad|importar|ocultas))/.test(u.pathname)) return;
+  e.respondWith((async () => {
+    try {
+      const r = await fetch(e.request);
+      if (r.status === 401) await caches.delete(C);      // sesión cerrada: fuera los datos guardados
+      else if (r.ok && r.type === 'basic' && !r.redirected) { const k = r.clone(); e.waitUntil(caches.open(C).then(c => c.put(e.request, k))) }
+      return r;
+    } catch (x) {
+      const g = !navigator.onLine && await caches.match(e.request, { ignoreVary: true }); if (g) return g;
+      throw x;
+    }
+  })());
+});

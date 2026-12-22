@@ -1,15 +1,22 @@
-"""Órdenes: servir, contrasena, quitar-codigo, sincronizar, importar RUTA, importar-dreeve RUTA, demo."""
+"""Órdenes: servir, contrasena, quitar-codigo, copia, sincronizar, importar RUTA, importar-dreeve RUTA, demo, demo-web RUTA."""
 import getpass
 import logging
 import os
+import sqlite3
 import sys
 
 
 def servir(puerto=None, sincronizar=True):
     import uvicorn
 
-    from . import app, config, sincro
-    a = app.crear()
+    from . import acceso, app, config, sincro
+    try:
+        a = app.crear()
+    except (PermissionError, sqlite3.OperationalError) as e:
+        sys.exit(f"No puedo escribir en {config.DATOS} ({e}).\n"
+                 "Esa carpeta tiene que ser del usuario 1000: sudo chown -R 1000:1000 datos")
+    if acceso.sin_estrenar():
+        print(f"\n  Primer arranque. Abre {config.URL}\n  Código de instalación: {acceso.codigo_inicial()}\n", flush=True)
     if sincronizar:
         sincro.arrancar()
     uvicorn.run(a, host=os.environ.get("FOLGO_ESCUCHA", "127.0.0.1"), port=puerto or int(os.environ.get("FOLGO_PUERTO", "8080")),
@@ -26,8 +33,12 @@ def main():
         from . import demo
         demo.preparar()
         return servir(sincronizar=False)
-    from . import acceso, bd
+    if orden == "demo-web" and len(sys.argv) == 3:
+        from . import demo
+        return demo.web(sys.argv[2])
+    from . import acceso, bd, conexiones
     bd.preparar()
+    conexiones.aplicar()
     if orden == "contrasena":
         c = getpass.getpass("Contraseña nueva (mínimo 12 caracteres): ")
         if c != getpass.getpass("Repítela: "):
@@ -40,6 +51,8 @@ def main():
     elif orden == "quitar-codigo":
         bd.guardar("totp", None)
         print("Segundo factor quitado.")
+    elif orden == "copia":
+        print("Copia hecha en", bd.copia())
     elif orden == "sincronizar":
         from . import sincro
         sincro.ciclo()

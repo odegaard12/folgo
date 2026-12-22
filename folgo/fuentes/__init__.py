@@ -38,3 +38,10 @@ def pedir(url, parametros=None, cabeceras=None, datos=None):
         if e.code == 429:
             raise Limite("429") from None
         raise RuntimeError(f"HTTP {e.code}") from None
+
+
+def reducir(s, tope=1200):
+    """Una serie de miles de puntos no se ve mejor en pantalla."""
+    n = max((len(v) for v in s.values()), default=0)
+    paso = max(1, -(-n // tope))
+    return {k: v[::paso] for k, v in s.items() if len(v) == n}
