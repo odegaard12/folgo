@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar en Folgo</title><link rel="icon" href="/icono.svg"><link rel="apple-touch-icon" href="/icono.png"><meta name="apple-mobile-web-app-title" content="Folgo"><meta name="theme-color" content="#101214" media="(prefers-color-scheme:dark)"><meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme:light)"><link rel="stylesheet" href="/acceso.css"><script type="module" src="/acceso.js"></script>
+</head>
+<body>
+<main>
+<svg id="aro" viewBox="0 0 420 420" aria-hidden="true"></svg>
+<div>
+<h1>folgo</h1>
+<p id="falta" hidden>Todavía no hay contraseña. Ponla desde el servidor con <code>python -m folgo contrasena</code>.</p>
+<form id="f" method="post" hidden>
+<input type="text" name="usuario" value="folgo" autocomplete="username" hidden>
+<label for="clave">Contraseña</label><div class="ver"><input id="clave" type="password" autocomplete="current-password" required maxlength="1024"><button type="button" id="ver" aria-pressed="false" aria-label="Ver la contraseña">Ver</button></div>
+<div id="doble" hidden><label for="codigo">Código de tu aplicación</label><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></div>
+<p id="error" role="alert"></p>
+<button type="submit">Entrar</button>
+</form>
+<a id="github" href="/acceso/github" hidden>Entrar con GitHub</a>
+</div>
+</main>
+</body>
+</html>

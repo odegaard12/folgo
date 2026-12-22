@@ -1,0 +1,12 @@
+datos/
+*.db*
+*.env
+.env*
+!.env.ejemplo
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.fit
+*.tcx
+*.gpx
+docker-compose.override.yml

@@ -1,0 +1,13 @@
+name: pruebas
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: pip install -r requisitos.txt httpx pytest
+      - run: python -m pytest -q pruebas

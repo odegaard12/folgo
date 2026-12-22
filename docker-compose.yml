@@ -1,0 +1,15 @@
+services:
+  folgo:
+    build: .
+    container_name: folgo
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080"   # solo este equipo: delante va tu proxy con https
+    volumes:
+      - ./datos:/datos
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m

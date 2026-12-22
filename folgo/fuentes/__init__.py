@@ -1,0 +1,40 @@
+"""Cliente HTTP mínimo que comparten las fuentes."""
+import json
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .. import __version__
+
+
+class SinPermiso(Exception):
+    """La fuente rechaza las credenciales."""
+
+
+class Limite(Exception):
+    """La fuente pide esperar."""
+
+
+class _SinRedireccion(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # una redirección se llevaría la cabecera de autorización a otro sitio
+        return None
+
+
+_abridor = urllib.request.build_opener(_SinRedireccion)
+
+
+def pedir(url, parametros=None, cabeceras=None, datos=None):
+    if parametros:
+        url += "?" + urllib.parse.urlencode(parametros)
+    cuerpo = urllib.parse.urlencode(datos).encode() if datos is not None else None
+    r = urllib.request.Request(url, cuerpo, {"User-Agent": f"folgo/{__version__}", "Accept": "application/json",
+                                             **(cabeceras or {})})
+    try:
+        with _abridor.open(r, timeout=45) as h:
+            return json.loads(h.read()), h.headers
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise SinPermiso(f"{e.code}") from None
+        if e.code == 429:
+            raise Limite("429") from None
+        raise RuntimeError(f"HTTP {e.code}") from None

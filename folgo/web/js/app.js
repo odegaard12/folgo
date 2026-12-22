@@ -1,0 +1,34 @@
+import { $, $$, api, h, pon, avisar, globo } from './util.js';
+import * as P from './paginas.js';
+import { olvidar } from './graficas.js';
+import { abrir, cambios } from './ficha.js';
+
+const PAG = { hoy: ['Hoy', P.hoy], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
+let actual, pase;
+const ir = (p, x) => { pase = x; if (location.hash === '#' + p) pinta(); else location.hash = p };
+async function pinta(queda) {
+  if (!P.D) return;   // han tocado el menú antes de que lleguen los datos
+  const [p0, id] = location.hash.slice(1).split('/'), p = PAG[p0] ? p0 : 'hoy';
+  olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
+  $$('#nav a').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
+  document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
+  if (!P.D.acts.length && p !== 'datos') { pon(m, h`<section><h1>Todavía no hay actividades</h1><p class="nota" style="margin:16px 0 24px">Conecta Strava o intervals.icu y aparecerán aquí en unos minutos.</p><a class="boton lleno" href="#datos">Ver las fuentes</a></section>`); return }
+  try { await PAG[p][1](m, p === 'tendencias' ? ir : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
+  scrollTo(0, queda === true ? y : 0); if (id) abrir(id);
+}
+async function recarga() { P.usar(await api('/api/datos')); P.olvidaRutas(); await pinta(true) }
+cambios(recarga);
+
+const ICO = {   // solo se ven en el móvil
+  hoy: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2', actividades: 'M4 6h16M4 12h16M4 18h10',
+  mapa: 'M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', tendencias: 'M3 17l6-7 4 4 8-9',
+  cuerpo: 'M3 12h4l3-7 4 14 3-7h4', records: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v6M8.5 20h7', datos: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' };
+pon('#nav', Object.entries(PAG).map(([k, [n]]) => h`<a href="#${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${n}</a>`));
+const tema = () => { $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? 'Oscuro' : 'Claro' }; tema();
+$('#tema').onclick = () => { const t = document.documentElement.dataset.tema === 'claro' ? 'oscuro' : 'claro'; document.documentElement.dataset.tema = t; localStorage.setItem('tema', t); tema(); pinta(true) };
+$('#salir').onclick = async () => { await api('/salir', {}); location.href = '/acceso' };
+document.addEventListener('click', e => { const a = e.target.closest('[data-abre]') || (!e.target.closest('button,a') && e.target.closest('tr[data-id]')); if (a) abrir(a.dataset.abre || a.dataset.id) });
+addEventListener('hashchange', e => { const q = u => (new URL(u).hash.slice(1) || 'hoy').split('/')[0]; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL)) pinta() });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - cargado > 9e5) { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); if (!$('#ficha').open && actual !== 'datos') pinta(true) }).catch(() => { }) } });
+let cargado = Date.now();
+try { P.usar(await api('/api/datos')); if (P.D.demo) $('#cabecera').insertAdjacentHTML('beforebegin', '<p class="demo">Demostración: todos los datos son inventados</p>'); await pinta() } catch (e) { avisar(e.message); pon('#contenido', h`<p class="cargando">No se han podido cargar los datos. ${e.message}</p>`) }

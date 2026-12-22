@@ -1,0 +1,66 @@
+import { h, pon, $, $$, api, fecha, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar } from './util.js';
+import { graf } from './graficas.js';
+import { Mapa, decodificar, aMundo } from './mapa.js';
+import { D } from './paginas.js';
+
+const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico' };
+let alCambiar = () => { }; export const cambios = f => { alCambiar = f };
+const fic = $('#ficha');
+fic.addEventListener('click', e => { if (e.target === fic) fic.close() });
+fic.addEventListener('close', () => { if (location.hash.includes('/')) history.replaceState(null, '', location.hash.split('/')[0]) });
+
+/* el lienzo no entiende var(): se mezcla a mano entre los dos colores del tema */
+const mezcla = (t, a, b) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((q, i) => Math.round(q + (y[i] - q) * t)).join()})` };
+
+export async function abrir(id) {
+  const a = D.porId.get(id); if (!a) return; if (!fic.open) fic.showModal(); history.replaceState(null, '', location.hash.split('/')[0] + '/' + id);
+  const i = D.acts.indexOf(a), pre = D.acts[i - 1], sig = D.acts[i + 1];
+  const cif = [['Tiempo', hm(a.m)], a.km && ['Distancia', nf(a.km, 2) + ' km'], ritmo(a) && [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)], a.d && ['Desnivel', nf(a.d) + ' m'], a.p && ['Pulso medio', a.p + ' ppm'], a.x && ['Pulso máximo', a.x + ' ppm'], a.c && ['Calorías', nf(a.c)], a.l && ['Carga', nf(a.l)]].filter(Boolean);
+  const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => `${nf(Math.abs(v / w - 1) * 100)} % ${v > w ? 'más' : 'menos'} ${n === 'tiempo' ? 'larga' : 'intensa'}`).slice(0, 1);
+  pon(fic, h`<div class="fcab"><div><button class="plano" data-ir="${pre?.id}" ${pre ? '' : h`disabled`} aria-label="Actividad anterior">&lsaquo; Anterior</button><button class="plano" data-ir="${sig?.id}" ${sig ? '' : h`disabled`} aria-label="Actividad siguiente">Siguiente &rsaquo;</button></div><div><button class="plano" data-comparte>Compartir</button><button class="plano" data-cierra>Cerrar</button></div></div>
+<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${comp.length ? h`<p class="nota" style="margin-top:18px">Es ${comp[0]} que tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
+  fic.scrollTop = 0;
+  fic.onclick = e => { const b = e.target.closest('[data-ir]'); if (b) return abrir(b.dataset.ir); if (e.target.closest('[data-cierra]')) fic.close(); if (e.target.closest('[data-comparte]')) comparte(a) };
+  let d; try { d = await api('/api/actividad/' + encodeURIComponent(id)) } catch (e) { return pon('#det', h`<p class="cargando">${e.message}</p>`) }
+  if (!$('[data-ir]', fic) || location.hash.split('/')[1] !== id) return;
+  detalle(a, d);
+}
+
+function detalle(a, d) {
+  const s = d.series, pts = s?.latlng?.length > 1 ? aMundo(s.latlng) : d.traza ? aMundo(decodificar(d.traza)) : null; a.pts = pts;
+  const vel = s?.velocity_smooth, esBici = a.f === 'bici', suav = (v, k = 4) => v.map((_, i) => { const w = v.slice(Math.max(0, i - k), i + k + 1); return suma(w, q => q || 0) / w.length });
+  const capas = s ? [s.heartrate && ['Pulso', s.heartrate, 'var(--correr)', q => nf(q) + ' ppm'], vel && a.km && [esBici ? 'Velocidad' : 'Ritmo', suav(vel).map(v => esBici ? v * 3.6 : v), 'var(--raqueta)', esBici ? q => nf(q, 1) + ' km/h' : q => q > .4 ? reloj(1000 / q) + ' /km' : 'parado'], s.altitude && ['Altitud', s.altitude, 'var(--caminar)', q => nf(q) + ' m'], s.watts?.some(w => w) && ['Potencia', suav(s.watts), 'var(--fuerza)', q => nf(q) + ' W']].filter(Boolean) : [];
+  const mx = D.pulso.max, Z = [['Muy suave', 0, .6], ['Suave', .6, .7], ['Medio', .7, .8], ['Fuerte', .8, .9], ['Máximo', .9, 9]], zt = Z.map(() => 0);
+  if (s?.heartrate) s.heartrate.forEach((p, i) => { const dt = i ? s.time[i] - s.time[i - 1] : 0; if (p && dt < 300) zt[Z.findIndex(z => p / mx >= z[1] && p / mx < z[2])] += dt });
+  const zT = suma(zt, x => x), pm = Math.max(...d.parciales.map(p => p[0] / p[1]), 0), pq = d.parciales.filter(p => p[0] > 200);
+  pon('#det', h`${pts ? h`<section><div class="cab"><h3>Ruta</h3>${capas.length && s.latlng ? h`<div class="modos" id="capa">${capas.slice(0, 3).map((c, i) => h`<button data-c="${i}" aria-pressed="${!i}">${c[0]}</button>`)}</div>` : ''}</div><div id="fmapa"></div></section>` : ''}
+${capas.length ? h`<section>${capas.map((c, i) => h`<div class="cab" style="margin:${i ? 16 : 0}px 0 2px"><h3>${c[0]}</h3></div><div id="c${i}" class="graf"></div>`)}</section>` : d.aviso ? h`<section><p class="nota">${d.aviso}</p></section>` : ''}
+${zT ? h`<section><div class="cab"><h3>Zonas de pulso</h3><span class="gris">sobre un máximo de ${mx} ppm</span></div><ul class="zonas">${Z.map((z, i) => h`<li><span>${z[0]}</span><div class="barra"><i style="width:${zt[i] / zT * 100}%"></i></div><span>${hm(zt[i])}</span></li>`)}</ul></section>` : ''}
+${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a kilómetro</h3><ul class="zonas">${pq.map((p, i) => h`<li><span>${p[0] > 990 ? i + 1 : nf(i + p[0] / 1000, 1)} <span class="gris">${p[2] ? nf(p[2]) + ' ppm' : ''}</span></span><div class="barra"><i style="width:${p[0] / p[1] / pm * 100}%;background:var(--raqueta)"></i></div><span>${esBici ? nf(p[0] / p[1] * 3.6, 1) + ' km/h' : reloj(p[1] / p[0] * 1000)}</span></li>`)}</ul></section>` : ''}
+<section><div class="cab"><h3>De dónde sale</h3>${d.origenes.length > 1 ? h`<span class="gris">${d.origenes.length} registros unidos</span>` : ''}</div><div class="desliza"><table><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Km</th><th class="n">Pulso</th><th class="n">Kcal</th></tr></thead><tbody>${d.origenes.map(o => h`<tr><td>${FU[o.fuente] || o.fuente} <span class="gris">${o.aparato || ''}</span>${o.fuente === 'strava' ? h` <a class="gris" target="_blank" rel="noopener" href="https://www.strava.com/activities/${o.id}">abrir</a>` : ''}</td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${reloj(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) : ''}</td><td class="n">${o.pulso || ''}</td><td class="n">${o.kcal || ''}</td></tr>`)}</tbody></table></div></section>
+<section><details><summary>Corregir esta actividad</summary><p class="nota" style="margin:8px 0 14px">Solo cambia aquí; en Strava queda como estaba.</p><form class="form"><label>Nombre<input name="nombre" maxlength="200" value="${a.n}"></label><label>Deporte<select name="deporte">${Object.entries({ [a.s]: dep(a.s), ...DEP }).map(([k, n]) => h`<option value="${k}" ${k === a.s ? h`selected` : ''}>${n}</option>`)}</select></label><label>Minutos<input name="min" type="number" min="1" step="1" value="${Math.round(a.m / 60)}" style="width:100px"></label><label>Km<input name="km" type="number" min="0" step="0.01" value="${a.km || ''}" style="width:100px"></label><label>Kcal<input name="kcal" type="number" min="0" value="${a.c || ''}" style="width:100px"></label><button class="boton lleno">Guardar</button><button class="boton rojo" type="button" data-oculta>Ocultar</button></form></details></section>`);
+  const [fu, fid] = a.o[0], manda = async (c, t) => { try { await api('/api/correccion', { fuente: fu, id: fid, cambios: c }); avisar(t); await alCambiar(); c.oculta ? fic.close() : abrir(a.id) } catch (e) { avisar(e.message) } };
+  $('form', fic).onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)), c = {}; if (v.nombre && v.nombre !== a.n) c.nombre = v.nombre; if (v.deporte !== a.s) c.deporte = v.deporte; if (+v.min && +v.min !== Math.round(a.m / 60)) c.seg = v.min * 60; if (+v.km && +v.km !== a.km) c.km = +v.km; if (+v.kcal && +v.kcal !== a.c) c.kcal = +v.kcal; Object.keys(c).length ? manda(c, 'Guardado.') : avisar('No has cambiado nada.') };
+  $('[data-oculta]', fic).onclick = () => manda({ oculta: true }, 'Oculta. Puedes recuperarla en Datos.');
+  let M; const pinta = i => { const v = capas[i][1], o = v.filter(q => q).slice().sort((x, y) => x - y), lo = o[Math.floor(o.length * .05)], hi = o[Math.floor(o.length * .95)], ca = color('raqueta'), cb = color('correr'); M.rutas[0].tramos = v.map(q => mezcla(Math.max(0, Math.min(1, (q - lo) / (hi - lo || 1))), ca, cb)); M.pinta() };
+  if (pts) { M = new Mapa($('#fmapa'), { fijo: true }); M.rutas = [{ f: a.f, pts }]; M.encuadra(M.rutas); if (s?.latlng && capas.length) { pinta(0); $('#capa').onclick = e => { const b = e.target.closest('button'); if (b) { $$('button', b.parentNode).forEach(q => q.setAttribute('aria-pressed', q === b)); pinta(+b.dataset.c) } } } }
+  if (capas.length) {
+    const km = s.distance && a.km, x = s.time.map((t, i) => km ? nf(s.distance[i] / 1000, 1) : reloj(t));
+    capas.forEach((c, i) => graf($('#c' + i), { titulo: c[0], alto: 130, x, libre: true, hueco: 99, eje: c[0] === 'Ritmo' ? q => q > .4 ? reloj(1000 / q) : '' : q => nf(q), rotulo: k => km ? `${nf(s.distance[k] / 1000, 2)} km · ${reloj(s.time[k])}` : reloj(s.time[k]), alPasar: k => { if (M && s.latlng) { M.punto = k == null ? null : pts[k]; M.pide() } }, series: [{ n: c[0], color: c[2], y: c[1].map(q => q || (c[0] === 'Pulso' ? null : q)), tipo: c[0] === 'Altitud' ? 'area' : 'linea', fmt: c[3] }] }));
+  }
+}
+
+/* Imagen vertical para historias. Lleva la forma de la ruta, nunca el mapa ni la dirección. */
+function comparte(a) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d'), F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', col = color(a.f);
+  g.fillStyle = '#101214'; g.fillRect(0, 0, 1080, 1920); g.lineJoin = g.lineCap = 'round';
+  if (a.pts) { const xs = a.pts.map(p => p[0]), ys = a.pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min(800 / (x1 - x0 || 1e-9), 800 / (y1 - y0 || 1e-9)), dx = 540 - (x0 + x1) / 2 * k, dy = 700 - (y0 + y1) / 2 * k; g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); a.pts.forEach((p, i) => i ? g.lineTo(p[0] * k + dx, p[1] * k + dy) : g.moveTo(p[0] * k + dx, p[1] * k + dy)); g.stroke() }
+  else { const l = D.acts.filter(b => b.f === a.f && b.t <= a.t).slice(-60), mx = Math.max(...l.map(b => b.m)); l.forEach((b, i) => { const t = i / 60 * 2 * Math.PI, r = 180 + b.m / mx * 220; g.strokeStyle = b === a ? '#fff' : col; g.lineWidth = b === a ? 22 : 14; g.beginPath(); g.moveTo(540 + 170 * Math.sin(t), 700 - 170 * Math.cos(t)); g.lineTo(540 + r * Math.sin(t), 700 - r * Math.cos(t)); g.stroke() }) }
+  g.fillStyle = '#f1f2f3'; let tam = 92; const n = a.n || dep(a.s); do g.font = `720 ${tam -= 4}px ${F}`; while (g.measureText(n).width > 920 && tam > 44); g.fillText(n, 80, 1330, 920);
+  g.fillStyle = '#a0a5ab'; g.font = `400 40px ${F}`; g.fillText(`${dep(a.s)} · ${fecha(a.t)}`, 80, 1400);
+  [['Tiempo', hm(a.m)], a.km ? ['Distancia', nf(a.km, 1) + ' km'] : ['Calorías', nf(a.c)], a.km ? [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)] : ['Carga', nf(a.l)]].forEach(([t, v], i) => { const x = 80 + i * 320; g.fillStyle = '#f1f2f3'; g.font = `680 62px ${F}`; g.fillText(v, x, 1580, 290); g.fillStyle = '#a0a5ab'; g.font = `400 34px ${F}`; g.fillText(t, x, 1632) });
+  g.fillStyle = '#f1f2f3'; g.font = `720 48px ${F}`; g.fillText('folgo', 80, 1800);
+  const el = $('.compartir', fic); el.hidden = false; pon(el, h`<section><p class="nota" style="margin-bottom:14px">Lista para una historia. Lleva la forma de la ruta sin mapa, pulso ni hora.</p><button class="boton lleno">Compartir imagen</button></section>`); $('section', el).prepend(c);
+  $('button', el).onclick = () => c.toBlob(async b => { const f = new File([b], 'folgo.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { }); const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'folgo.png'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000) });
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}

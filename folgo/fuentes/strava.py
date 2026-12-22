@@ -1,0 +1,99 @@
+"""Strava: API oficial, solo lectura."""
+import json
+
+from .. import bd, config
+from . import Limite, SinPermiso, pedir
+
+API = "https://www.strava.com/api/v3"
+SERIES = "time,distance,latlng,altitude,heartrate,velocity_smooth,cadence,watts"
+POR_CICLO = 25       # detalles por ciclo: caben de sobra en 100 lecturas cada 15 min
+
+
+def activa():
+    return bool(config.STRAVA_ID and config.STRAVA_SECRETO and (bd.leer("strava_refresco") or config.STRAVA_REFRESCO))
+
+
+def canjear(**datos):
+    t, _ = pedir("https://www.strava.com/oauth/token",
+                 datos={"client_id": config.STRAVA_ID, "client_secret": config.STRAVA_SECRETO, **datos})
+    bd.guardar("strava_refresco", t["refresh_token"])  # Strava lo rota: el anterior deja de valer
+    return t["access_token"]
+
+
+def token():
+    return canjear(grant_type="refresh_token", refresh_token=bd.leer("strava_refresco") or config.STRAVA_REFRESCO)
+
+
+def _get(tok, ruta, **p):
+    d, cab = pedir(API + ruta, p, {"Authorization": "Bearer " + tok})
+    uso, tope = cab.get("X-ReadRateLimit-Usage"), cab.get("X-ReadRateLimit-Limit")
+    lleno = False
+    if uso and tope:
+        lleno = any(int(u) >= int(t) * 0.8 for u, t in zip(uso.split(","), tope.split(",")))
+    return d, lleno
+
+
+def fila(a):
+    seg = a.get("moving_time") or a.get("elapsed_time") or 0
+    return {"fuente": "strava", "id": str(a["id"]), "inicio": a["start_date_local"][:19], "nombre": a.get("name"),
+            "deporte": a.get("sport_type") or a.get("type") or "Workout", "seg": seg,
+            "total": a.get("elapsed_time") or seg, "km": round((a.get("distance") or 0) / 1000, 3) or None,
+            "desnivel": a.get("total_elevation_gain") or None, "kcal": round(a.get("calories") or 0) or None,
+            "pulso": round(a.get("average_heartrate") or 0) or None,
+            "pulso_max": round(a.get("max_heartrate") or 0) or None,
+            "traza": (a.get("map") or {}).get("summary_polyline") or None, "aparato": a.get("device_name")}
+
+
+def resumen(d):
+    """Del detalle solo se guarda lo que el panel enseña."""
+    return {"esfuerzos": [[e["name"], e["distance"], e["moving_time"]] for e in d.get("best_efforts") or []],
+            "parciales": [[s["distance"], s["moving_time"], s.get("average_heartrate"), s.get("elevation_difference")]
+                          for s in d.get("splits_metric") or []]}
+
+
+def sincronizar(completa=False):
+    tok = token()
+    vistos, pagina = [], 1
+    while True:
+        lista, _ = _get(tok, "/athlete/activities", per_page=200 if completa else 50, page=pagina)
+        vistos += [fila(a) for a in lista]
+        if not completa or len(lista) < 200:
+            break
+        pagina += 1
+    bd.guardar_origen(vistos)
+    if completa:  # lo borrado en Strava también se borra aquí
+        with bd.abrir() as c:
+            viejos = {r[0] for r in c.execute("SELECT id FROM origen WHERE fuente='strava'")}
+            c.executemany("DELETE FROM origen WHERE fuente='strava' AND id=?",
+                          [(i,) for i in viejos - {f["id"] for f in vistos}])
+    _detalles(tok)
+    return len(vistos)
+
+
+def _detalles(tok):
+    """La lista no trae calorías ni mejores esfuerzos: se piden poco a poco, primero lo reciente."""
+    with bd.abrir() as c:
+        faltan = [r[0] for r in c.execute(
+            "SELECT o.id FROM origen o LEFT JOIN detalle d ON d.fuente='strava' AND d.id=o.id "
+            "WHERE o.fuente='strava' AND d.resumen IS NULL ORDER BY o.inicio DESC LIMIT ?", (POR_CICLO,))]
+    for i in faltan:
+        try:
+            d, lleno = _get(tok, f"/activities/{i}")
+        except Limite:
+            return
+        except RuntimeError:
+            continue
+        bd.guardar_origen([fila(d)])
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,resumen) VALUES('strava',?,?) "
+                      "ON CONFLICT(fuente,id) DO UPDATE SET resumen=excluded.resumen", (i, json.dumps(resumen(d))))
+        if lleno:
+            return
+
+
+def series(i):
+    d, _ = _get(token(), f"/activities/{int(i)}/streams", keys=SERIES, key_by_type="true")
+    return {k: v["data"] for k, v in d.items()}
+
+
+__all__ = ["activa", "canjear", "series", "sincronizar", "SinPermiso"]

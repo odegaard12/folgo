@@ -1,0 +1,115 @@
+"""Datos inventados para probar el panel. Ninguna cifra ni ruta es de nadie."""
+import json
+import math
+import random
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from . import acceso, bd, config, unir
+from .fuentes.archivos import codificar
+
+CLAVE = "folgo-de-demostracion"
+CENTRO = (40.4153, -3.6844)  # un parque público de Madrid
+
+
+def _trazo(km, az):
+    """Bucle irregular de unos `km` kilómetros."""
+    n, r = max(24, int(km * 14)), km / (2 * math.pi) / 111
+    f = [az.uniform(-.35, .35) for _ in range(4)]
+    g = az.uniform(0, 6.28)
+    la, lo = CENTRO[0] + az.uniform(-.012, .012), CENTRO[1] + az.uniform(-.015, .015)
+    pts = []
+    for i in range(n + 1):
+        t = 2 * math.pi * i / n
+        q = r * (1 + sum(c * math.sin((k + 2) * t + g) for k, c in enumerate(f)))
+        pts.append((la + q * math.sin(t), lo + q * math.cos(t) / math.cos(math.radians(la))))
+    return pts
+
+
+def _series(seg, km, pulso, pts, az):
+    n = 400
+    s = {k: [] for k in ("time", "distance", "heartrate", "altitude", "velocity_smooth", "latlng")}
+    v = km * 1000 / seg
+    for i in range(n):
+        x = i / (n - 1)
+        s["time"].append(round(seg * x))
+        s["distance"].append(round(km * 1000 * x, 1))
+        s["heartrate"].append(round(pulso - 26 * math.exp(-x * 14) + 9 * math.sin(x * 21) + 8 * x + az.uniform(-2, 2)))
+        s["altitude"].append(round(640 + 14 * math.sin(x * 9) + 7 * math.sin(x * 23), 1))
+        s["velocity_smooth"].append(round(v * (1 + .09 * math.sin(x * 17) + az.uniform(-.03, .03)), 2))
+        s["latlng"].append(pts[min(len(pts) - 1, int(x * len(pts)))])
+    return s
+
+
+def preparar():
+    az = random.Random(7)
+    config.DATOS = Path(tempfile.mkdtemp(prefix="folgo-demo-"))
+    bd.preparar()
+    acceso.poner_clave(CLAVE)
+    hoy, dias, filas, detalles, fuerza, bien = date.today(), 720, [], [], [], []
+    fondo = fatiga = 20.0
+    num = 1000
+    for k in range(dias, -1, -1):
+        d = hoy - timedelta(days=k)
+        prog = 1 - k / dias
+        planes = {0: ["Pilates"], 1: ["Run"], 2: ["Padel"], 3: ["WeightTraining"], 4: ["Padel"],
+                  5: ["Ride"] if d.isocalendar().week % 2 else ["TrailRun"], 6: ["Run"] if az.random() < .6 else ["Walk"]}
+        hechos = [s for s in planes[d.weekday()] if az.random() < .5 + .32 * prog]
+        carga_dia = 0
+        for s in hechos:
+            num += 1
+            km = {"Run": az.uniform(5, 8 + 9 * prog), "TrailRun": az.uniform(8, 17), "Ride": az.uniform(22, 40 + 45 * prog),
+                  "Walk": az.uniform(3, 9)}.get(s)
+            ritmo = {"Run": 345 - 45 * prog, "TrailRun": 430 - 30 * prog, "Ride": 165, "Walk": 660}.get(s)
+            seg = int(km * ritmo * az.uniform(.95, 1.06)) if km else int(az.uniform(45, 100) * 60)
+            pulso = {"Run": 156, "TrailRun": 151, "Ride": 134, "Walk": 101, "Padel": 131, "WeightTraining": 112,
+                     "Pilates": 88}[s] + az.randint(-7, 7) - round(5 * prog)
+            ini = datetime(d.year, d.month, d.day, az.choice([9, 10, 18, 19, 20]), az.randint(0, 59))
+            if ini > datetime.now():
+                continue
+            pts = _trazo(km, az) if km else None
+            carga = round(seg / 3600 * ((pulso - 50) / 105) ** 2 * 100)
+            carga_dia += carga
+            nombre = {"Run": ["Rodaje suave", "Series en el parque", "Tirada larga"], "TrailRun": ["Monte con amigos"],
+                      "Ride": ["Vuelta en bici", "Bici con café"], "Walk": ["Paseo"], "Padel": ["Partido de pádel"],
+                      "WeightTraining": ["Tren superior", "Pierna"], "Pilates": ["Pilates"]}[s]
+            base = {"inicio": ini.isoformat(), "deporte": s, "nombre": az.choice(nombre), "seg": seg, "total": seg + 180,
+                    "km": km and round(km, 2), "desnivel": km and round(km * {"TrailRun": 34, "Ride": 11}.get(s, 5)),
+                    "kcal": round(seg / 60 * pulso / 15), "pulso": pulso, "pulso_max": pulso + az.randint(18, 32)}
+            filas.append({**base, "fuente": "strava", "id": str(num), "traza": pts and codificar(pts), "aparato": "Reloj A"})
+            if az.random() < .8:  # el mismo entreno visto por la otra fuente, a veces con la distancia mal
+                mal = 1.24 if km and az.random() < .025 else az.uniform(.99, 1.01)
+                filas.append({**base, "fuente": "intervals", "id": f"i{num}", "carga": carga, "nombre": "Actividad",
+                              "inicio": (ini + timedelta(seconds=az.randint(-40, 40))).isoformat(),
+                              "deporte": s if km else "Workout", "km": km and round(km * mal, 2), "aparato": "Reloj B"})
+            if km:
+                p = seg / km
+                esf = [[n, m, round(m / 1000 * p * f)] for n, m, f in (
+                    ("1K", 1000, .88), ("5K", 5000, .95), ("10K", 10000, .98), ("15K", 15000, .99)) if m <= km * 1000]
+                parc = [[1000, round(p * az.uniform(.94, 1.06)), pulso + az.randint(-6, 8), az.randint(-9, 9)] for _ in range(int(km))]
+                detalles.append((str(num), json.dumps({"esfuerzos": esf, "parciales": parc}),
+                                 json.dumps(_series(seg, km, pulso, pts, az)) if k < 60 else None))
+            else:
+                detalles.append((str(num), json.dumps({"esfuerzos": [], "parciales": []}), None))
+            if s == "WeightTraining":
+                for e, w in (("Press banca", 42), ("Sentadilla", 58), ("Peso muerto", 70), ("Remo", 38), ("Press militar", 26)):
+                    if az.random() < .75:
+                        peso = 2.5 * round((w * (1 + .45 * prog) + az.uniform(-3, 3)) / 2.5)
+                        fuerza.append((str(num), d.isoformat(), e, peso, az.choice([5, 6, 8]), peso * 8 * 4))
+        fondo += (carga_dia - fondo) / 42
+        fatiga += (carga_dia - fatiga) / 7
+        t = int(az.gauss(7.3, .7) * 3600)
+        bien.append((d.isoformat(), t, int(t * .56), int(t * .2), int(t * .24), round(56 - 6 * prog + az.uniform(-2, 2) + fatiga / 30),
+                     round(52 + 14 * prog + az.gauss(0, 6) - fatiga / 12), int(az.uniform(4500, 14000)),
+                     round(78 - 3.5 * prog + az.uniform(-.4, .4), 1) if d.weekday() == 0 else None, round(fondo, 1), round(fatiga, 1)))
+    bd.guardar_origen(filas)
+    with bd.abrir() as c:
+        c.executemany("INSERT INTO detalle VALUES('strava',?,?,?)", detalles)
+        c.executemany("INSERT INTO bienestar VALUES(?,?,?,?,?,?,?,?,?,?,?)", bien)
+        c.executemany("INSERT OR REPLACE INTO fuerza VALUES(?,?,?,?,?,?)", fuerza)
+    ya = int(datetime.now().timestamp())
+    bd.guardar("estado", {k: {"bien": ya, "error": None} for k in ("strava", "intervals", "hevy")})
+    bd.guardar("demo", True)
+    unir.recalcular()
+    print(f"\n  Demostración en {config.URL}  ·  contraseña: {CLAVE}\n", flush=True)
