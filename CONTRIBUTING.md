@@ -12,7 +12,7 @@ Gracias por querer echar una mano. Issues and pull requests in English are welco
 pip install -r requisitos.txt httpx pytest ruff
 python -m folgo demo          # http://localhost:8080 con datos inventados
 python -m pytest pruebas
-ruff check folgo pruebas
+ruff check --select E9,F,B --ignore B905 folgo pruebas
 ```
 
 ## Cómo está organizado

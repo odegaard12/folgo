@@ -1,5 +1,7 @@
 import csv
 import io
+import shutil
+import sqlite3
 import unittest
 import zipfile
 from unittest import mock
@@ -56,6 +58,41 @@ class MisDatos(unittest.TestCase):
         self.assertNotIn(b"SECRETO", junto)
         self.assertNotIn(bd.leer("clave")["resumen"].encode(), junto)
         self.assertEqual(list(config.DATOS.glob("salida-*")), [], "el zip no se queda en el servidor")
+
+    def test_una_copia_al_dia_y_quedan_siete(self):
+        shutil.rmtree(config.DATOS / "copias", ignore_errors=True)
+        for d in range(1, 10):
+            bd.copia_del_dia(f"2026-04-{d:02d}")
+        bd.copia_del_dia("2026-04-09")
+        self.assertEqual(bd.copias(), [f"2026-04-{d:02d}" for d in range(3, 10)])
+        with mock.patch("shutil.disk_usage", return_value=mock.Mock(free=10)), self.assertRaises(OSError):
+            bd.copia_del_dia("2026-04-10")
+        self.assertEqual(len(bd.copias()), 7, "sin sitio no se toca lo que hay")
+
+    def test_recuperar_devuelve_los_datos_y_no_la_contrasena_vieja(self):
+        shutil.rmtree(config.DATOS / "copias", ignore_errors=True)
+        bd.copia_del_dia("2026-04-01")
+        with bd.abrir() as c:
+            c.execute("DELETE FROM origen")
+        acceso.poner_clave("otra-clave-de-prueba")
+        bd.guardar("strava_refresco", "el-de-ahora")
+        ahora = bd.leer("clave")
+        with self.assertRaises(ValueError):
+            bd.recuperar("2026-04-02")
+        self.assertEqual(self.cuenta("origen"), 0)
+        bd.recuperar("2026-04-01")
+        self.assertEqual((self.cuenta("origen"), self.cuenta("sesion")), (3, 0))
+        self.assertEqual((bd.leer("clave"), bd.leer("strava_refresco")), (ahora, "el-de-ahora"))
+        self.assertTrue((config.DATOS / "copias" / "antes-de-recuperar.db").exists())
+        (config.DATOS / "copias" / "folgo-2026-04-01.db").write_bytes(b"SQLite format 3\0" + b"x" * 9000)
+        with self.assertRaises((ValueError, sqlite3.DatabaseError)):
+            bd.recuperar("2026-04-01")
+        self.assertEqual(self.cuenta("origen"), 3, "una copia rota no cambia nada")
+
+    def test_borrar_se_lleva_las_copias(self):
+        bd.copia_del_dia("2026-04-01")
+        self.assertEqual(self.borrar("hevy").status_code, 200)
+        self.assertEqual(bd.copias(), [])
 
     def test_un_nombre_no_se_vuelve_formula(self):
         self.assertEqual([privacidad._celda(v) for v in ("=HYPERLINK(1)", "@x", "Carrera", -3, None)],

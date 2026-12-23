@@ -26,7 +26,7 @@ Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal, en 
 
 | | |
 |:---:|:---:|
-| ![Ficha de un entreno](docs/ficha.webp)<br>**Cada entreno** | ![Mapa de rutas](docs/mapa.webp)<br>**Mapa y vista de calor** |
+| ![Ficha de un entreno](docs/ficha.webp)<br>**Cada entreno** | ![Mapa que se destapa por donde has pasado](docs/mapa.webp)<br>**Mapa de rutas, de calor y de zonas exploradas** |
 | ![Tendencias](docs/tendencias.webp)<br>**Tendencias** | ![Cuerpo](docs/cuerpo.webp)<br>**Sueño, HRV y peso** |
 
 <div align="center"><img src="docs/lamina-1.webp" width="23%" alt="Lámina con el año en un círculo"> <img src="docs/lamina-2.webp" width="23%" alt="Lámina con las horas por deporte"> <img src="docs/lamina-3.webp" width="23%" alt="Lámina con las horas por mes"> <img src="docs/lamina-4.webp" width="23%" alt="Lámina con la forma de las rutas"></div>

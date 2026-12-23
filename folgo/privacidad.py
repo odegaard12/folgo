@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import shutil
 import tempfile
 import zipfile
 
@@ -102,5 +103,6 @@ def borrar(que):
             bd.guardar("importacion", None)
         if bd.leer("manda") == que:
             bd.guardar("manda", None)              # si no, no se vería ninguna actividad
+    shutil.rmtree(config.DATOS / "copias", ignore_errors=True)      # ahí seguiría lo que se acaba de borrar
     unir.recalcular()
     return next(filter(None, avisos), None)

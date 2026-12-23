@@ -192,7 +192,7 @@ def _otra_vez(r, d):
 
 def seguridad(r, _):
     return {"sesiones": acceso.sesiones(r.scope["sesion"]), "codigo": acceso.tiene_totp(),
-            "github": acceso.hay_github(), "clave": bool(bd.leer("clave"))}
+            "github": acceso.hay_github(), "clave": bool(bd.leer("clave")), "copias": bd.copias()}
 
 
 def codigo_nuevo(r, d):

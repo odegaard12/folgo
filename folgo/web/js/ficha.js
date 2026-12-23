@@ -8,13 +8,17 @@ const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico'
 let alCambiar = () => { }; export const cambios = f => { alCambiar = f };
 const fic = $('#ficha');
 fic.addEventListener('click', e => { if (e.target === fic) fic.close() });
-fic.addEventListener('close', () => { if (location.hash.includes('/')) history.replaceState(null, '', location.hash.split('/')[0]) });
+const enFicha = () => D?.porId.has(location.hash.split('/')[1]);
+// abrir una ficha deja un paso en el historial: el gesto de volver la cierra en vez de sacarte de la página
+fic.addEventListener('close', () => { if (!enFicha()) return; if (history.state?.ficha) history.back(); else history.replaceState(null, '', location.hash.split('/')[0]) });
+addEventListener('popstate', () => { if (enFicha()) { if (!fic.open) abrir(location.hash.split('/')[1]) } else if (fic.open) fic.close() });
 
 /* el lienzo no entiende var(): se mezcla a mano entre los dos colores del tema */
 const mezcla = (t, a, b) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((q, i) => Math.round(q + (y[i] - q) * t)).join()})` };
 
 export async function abrir(id) {
-  const a = D.porId.get(id); if (!a) return; if (!fic.open) fic.showModal(); history.replaceState(null, '', location.hash.split('/')[0] + '/' + id);
+  const a = D.porId.get(id); if (!a) return; const url = location.hash.split('/')[0] + '/' + id; if (fic.open || enFicha()) history.replaceState(history.state, '', url); else history.pushState({ ficha: 1 }, '', url);
+  if (!fic.open) fic.showModal();
   const i = D.acts.indexOf(a), pre = D.acts[i - 1], sig = D.acts[i + 1];
   const cif = [['Tiempo', hm(a.m)], a.km && ['Distancia', nf(a.km, 2) + ' km'], ritmo(a) && [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)], a.d && ['Desnivel', nf(a.d) + ' m'], a.p && ['Pulso medio', a.p + ' ppm'], a.x && ['Pulso máximo', a.x + ' ppm'], a.c && ['Calorías', nf(a.c)], a.l && ['Carga', nf(a.l)]].filter(Boolean);
   const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => `${nf(Math.abs(v / w - 1) * 100)} % ${v > w ? 'más' : 'menos'} ${n === 'tiempo' ? 'larga' : 'intensa'}`).slice(0, 1);

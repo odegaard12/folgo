@@ -42,5 +42,5 @@ export function roda(el, acts, abrir, alAnio) {
     pon($('.centro', svg), h`<text class="gordo" x="${C}" y="${C + 4}" text-anchor="middle">${lin[0]}</text><text x="${C}" y="${C + 28}" text-anchor="middle">${lin[1]}</text><text x="${C}" y="${C + 46}" text-anchor="middle">${lin[2]}</text>`);
   }
   el.onclick = e => { if (e.target.closest('[data-anio]')) return alAnio(anio); const a = e.target.closest('[data-a]'), f = e.target.closest('[data-f]'); if (a) { anio += +a.dataset.a; sel = null; pinta(true) } if (f) { solo = solo === f.dataset.f ? null : f.dataset.f; pinta() } };
-  pinta(true);
+  pinta(!!el.closest('.nueva'));
 }

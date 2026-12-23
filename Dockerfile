@@ -1,6 +1,8 @@
 FROM python:3.13-alpine
 WORKDIR /app
 COPY requisitos.txt .
+# arreglos de seguridad de Alpine que la imagen base aún no trae
+RUN apk upgrade --no-cache
 RUN pip install --no-cache-dir -r requisitos.txt && adduser -D -u 1000 folgo && install -d -o folgo -m 700 /datos
 COPY folgo folgo
 USER folgo

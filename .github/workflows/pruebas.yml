@@ -15,6 +15,7 @@ jobs:
       - run: pip install -r requisitos.txt httpx pytest ruff
       - run: ruff check --select E9,F,B --ignore B905 folgo pruebas
       - run: python -m pytest -q pruebas
+      - run: node pruebas/mapa.mjs
       - run: for f in folgo/web/js/*.js folgo/web/*.js folgo/web_navegador/*.js docs/*.js; do node --check --input-type=module < "$f"; done
   contenedor:            # lo mismo que hace quien lo instala por primera vez
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 import { h, pon, $, $$, api, num, iso, HOY, NHOY, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, guardado, recordar, globo, plural } from './util.js';
 import { bloque, chispa, suaviza, graf, leyenda } from './graficas.js';
 import { roda } from './roda.js';
-import { Mapa, decodificar, aMundo } from './mapa.js';
+import { Mapa, decodificar, aMundo, cuadros, mayorBloque, ladoKm } from './mapa.js';
 import { abrir } from './ficha.js';
 import { verAnio } from './anio.js';
 
@@ -80,16 +80,22 @@ export function actividades(m, desde) {
 
 let RUTAS; export const olvidaRutas = () => { RUTAS = null };
 const rutas = async () => RUTAS ||= (await api('/api/rutas')).map(([id, t]) => { const a = D.porId.get(id); return a && { a, id, f: a.f, pts: aMundo(decodificar(t)) } }).filter(r => r && r.pts.length > 1);
+const vista = () => est.vista || (est.calor ? 'Calor' : 'Rutas');
 export async function mapa(m) {
-  pon(m, h`<section><div class="cab"><h1>Mapa</h1><span class="gris" id="mres" role="status">Cargando rutas</span></div><div class="buscar"><div class="chips" id="mfam"></div>${modos('Vista', ['Rutas', 'Calor'], est.calor ? 'Calor' : 'Rutas')}<button class="boton" id="todo">Ver todo el mundo</button></div><div class="grande" id="elmapa"></div><div class="tiempo"><button class="boton" id="play">Reproducir</button><input type="range" id="hasta" min="0" aria-label="Hasta qué fecha se ven las rutas"><output id="hf"></output></div></section>`);
+  pon(m, h`<section><div class="cab"><h1>Mapa</h1><span class="gris" id="mres" role="status">Cargando rutas</span></div><div class="buscar"><div class="chips" id="mfam"></div>${modos('Vista', ['Rutas', 'Calor', 'Explorado'], vista())}<button class="boton" id="todo">Ver todo</button></div><div class="grande" id="elmapa"></div><p class="nota" id="mexp" hidden></p><div class="tiempo"><button class="boton" id="play">Reproducir</button><input type="range" id="hasta" min="0" aria-label="Hasta qué fecha se ven las rutas"><output id="hf"></output></div></section>`);
   await rutas();
   if (!$('#elmapa')) return;
   if (!RUTAS.length) { $('#mres').textContent = 'Aún no hay rutas con GPS'; return }
   const M = new Mapa($('#elmapa'), { alElegir: r => { $('.elegida', m)?.remove(); if (r) $('#elmapa').insertAdjacentHTML('beforeend', String(h`<button class="elegida" data-abre="${r.id}"><b>${r.a.n || dep(r.a.s)}</b><span>${fecha(r.a.t)} · ${nf(r.a.km, 1)} km · ${ritmo(r.a)}</span></button>`)) } });
   const n0 = num(RUTAS[0].a.t), ra = $('#hasta'); ra.max = NHOY - n0; ra.value = ra.max; let fam = null, cron;
   const pinta = enc => {
-    const lim = n0 + +ra.value, l = RUTAS.filter(r => (!fam || r.f === fam) && num(r.a.t) <= lim); M.rutas = l; M.calor = !!est.calor; M.sel = null; $('.elegida', m)?.remove();
-    $('#hf').textContent = 'hasta el ' + fecha(iso(lim)); $('#mres').textContent = `${plural(l.length, 'ruta', 'rutas')} · ${nf(suma(l, r => r.a.km))} km`;
+    const lim = n0 + +ra.value, l = RUTAS.filter(r => (!fam || r.f === fam) && num(r.a.t) <= lim); M.rutas = l; M.calor = vista() === 'Calor'; M.vistos = null; M.sel = null; $('.elegida', m)?.remove();
+    $('#hf').textContent = 'hasta el ' + fecha(iso(lim)); $('#mres').textContent = `${plural(l.length, 'ruta', 'rutas')} · ${nf(suma(l, r => r.a.km))} km`; $('#mexp').hidden = vista() !== 'Explorado';
+    if (vista() === 'Explorado') {
+      const s = M.vistos = new Set(), y = iso(lim).slice(0, 4); let antes = 0; l.forEach(r => { if (r.a.t.slice(0, 4) < y) antes = -1; else if (antes < 0) antes = s.size; (r.z ||= cuadros(r.pts)).forEach(k => s.add(k)) }); if (antes < 0) antes = s.size;
+      const b = M.bloque = mayorBloque(s); $('#mres').textContent = `${plural(s.size, 'zona', 'zonas')} · ${nf(s.size - antes)} ${s.size - antes === 1 ? 'nueva' : 'nuevas'} en ${y}`;
+      $('#mexp').textContent = l.length ? `Cada cuadro mide unos ${nf(ladoKm(l.at(-1).pts[0][1]), 1)} km de lado y se destapa cuando pasas por él. ${b[0] > 1 ? `El recuadro es tu mayor bloque sin huecos: ${b[0]} × ${b[0]}.` : ''}` : '';
+    }
     pon('#mfam', Object.keys(FAM).filter(f => RUTAS.some(r => r.f === f)).map(f => h`<button data-fam="${f}" aria-pressed="${fam === f}"><i style="background:var(--${f})"></i>${FAM[f]}</button>`)); enc ? M.encuadra(l, enc) : M.pinta();
   };
   const para = () => { clearInterval(cron); cron = 0; const b = $('#play'); if (b) b.textContent = 'Reproducir' };
@@ -97,7 +103,7 @@ export async function mapa(m) {
   $('#play').onclick = () => { if (cron) return para(); if (+ra.value >= +ra.max) ra.value = 0; $('#play').textContent = 'Parar'; cron = setInterval(() => { if (!ra.isConnected || +ra.value >= +ra.max) return para(); ra.value = +ra.value + Math.ceil(ra.max / 240); pinta() }, 50) };
   $('#todo').onclick = () => M.encuadra(M.rutas, 1);
   m.onclick = e => { const f = e.target.closest('[data-fam]'); if (f) { fam = fam === f.dataset.fam ? null : f.dataset.fam; pinta(.8) } };
-  alModo($('.buscar', m), (_, v) => { est.calor = v === 'Calor'; guarda(); $$('[data-modo] button', m).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); pinta() });
+  alModo($('.buscar', m), (_, v) => { est.vista = v; guarda(); $$('[data-modo] button', m).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); pinta(v === 'Explorado' ? .96 : 0) });
 }
 
 const ZON = ['Muy suave', 'Suave', 'Medio', 'Fuerte', 'Máximo'];
@@ -136,7 +142,7 @@ export function tendencias(m, ir) {
     const [a0, b0] = t === 'Mes' ? [p(Y, Mo), p(Y, Mo - 1)] : t === 'Trimestre' ? [p(Y, q), p(Y, q - 3)] : [p(Y, 1), p(Y - 1, 1)], n = NHOY - num(a0), b1 = iso(Math.min(num(b0) + n, num(a0) - 1));
     const en = (i, f) => D.acts.filter(a => a.t.slice(0, 10) >= i && a.t.slice(0, 10) <= f), A = en(a0, HOY), B = en(b0, b1), sm = (i, f) => { const v = dias(i, f).map(k => sueno(D.bien.get(k))).filter(Boolean); return v.length > 2 ? media(v) : 0 };
     const F = [['Tiempo', suma(A, a => a.m), suma(B, a => a.m), hm], ['Actividades', A.length, B.length, nf], ['Distancia', suma(A, a => a.km), suma(B, a => a.km), v => nf(v) + ' km'], ['Desnivel', suma(A, a => a.d), suma(B, a => a.d), v => nf(v) + ' m'], ['Calorías', suma(A, a => a.c), suma(B, a => a.c), nf], ['Carga', suma(A, a => a.l), suma(B, a => a.l), nf], ['Sueño medio', sm(a0, HOY), sm(b0, b1), v => v ? hm(v) : 'sin datos']];
-    pon('#comp', h`<div class="desliza"><table><thead><tr><th></th><th class="n">${corta(a0)} a ${corta(HOY)}</th><th class="n">${fecha(b0).slice(4)} a ${fecha(b1).slice(4)}</th><th class="n">Cambio</th></tr></thead><tbody>${F.map(([k, a, b, f]) => { const c = a && b ? (a / b - 1) * 100 : null; return h`<tr><td>${k}</td><td class="n">${f(a)}</td><td class="n gris">${f(b)}</td><td class="n">${c == null ? '' : Math.abs(c) < 1 ? 'igual' : (c > 0 ? '+' : '−') + nf(Math.abs(c)) + ' %'}</td></tr>` })}</tbody></table></div>`);
+    pon('#comp', h`<div class="desliza"><table><thead><tr><td></td><th class="n">${corta(a0)} a ${corta(HOY)}</th><th class="n">${fecha(b0).slice(4)} a ${fecha(b1).slice(4)}</th><th class="n">Cambio</th></tr></thead><tbody>${F.map(([k, a, b, f]) => { const c = a && b ? (a / b - 1) * 100 : null; return h`<tr><td>${k}</td><td class="n">${f(a)}</td><td class="n gris">${f(b)}</td><td class="n">${c == null ? '' : Math.abs(c) < 1 ? 'igual' : (c > 0 ? '+' : '−') + nf(Math.abs(c)) + ' %'}</td></tr>` })}</tbody></table></div>`);
   };
   pinta(); alModo(m, (k, v) => { if (k === 'Rango') est.rango = v; if (k === 'Medida') est.medida = Object.keys(MED).find(q => MED[q][0] === v); if (k === 'Comparar') est.comp = v; guarda(); const y = scrollY; pinta(); scrollTo(0, y) });
 }
@@ -194,7 +200,8 @@ ${oc.length ? h`<details style="margin-top:20px"><summary>${oc.length} decisione
 <section data-p="objetivos"><div class="cab"><h2>Objetivos</h2><p>Pon 0 para no ver uno.</p></div><form class="form" data-f="metas">${Object.entries(nm).map(([k, n]) => h`<label>${n}<input type="number" name="${k}" min="0" max="10000" step="0.5" value="${D.metas[k]}" style="width:150px"></label>`)}<button class="boton lleno">Guardar</button></form></section>
 <section data-p="revisar"><div class="cab"><h2>Reglas de deporte</h2><p>Si tu reloj no tiene el modo que usas, escribe qué palabra del nombre lo delata y a qué deporte pasa.</p></div>${D.reglas.length ? h`<table><tbody>${D.reglas.map((r, i) => h`<tr><td>Si el nombre contiene <b class="parte">${r.si || 'cualquier cosa'}</b>${r.de ? h` <span class="gris">y era ${r.de.map(dep).join(', ')}</span>` : ''}${r.desde ? h` <span class="gris">desde ${fecha(r.desde)}</span>` : ''}${r.hasta ? h` <span class="gris">hasta ${fecha(r.hasta)}</span>` : ''}</td><td>${dep(r.a)}</td><td class="n"><button class="boton" data-ac="quita" data-i="${i}">Quitar</button></td></tr>`)}</tbody></table>` : ''}<form class="form" data-f="regla" style="margin-top:16px"><label>Palabra del nombre<input name="si" required maxlength="60" placeholder="padel"></label><label>Pasa a ser<select name="a">${Object.entries(DEPORTES()).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><button class="boton">Añadir</button></form></section>
 ${D.navegador ? copias() : h`<section id="seg" data-p="privacidad"><div class="cab"><h2>Seguridad</h2><p>${seg.clave ? 'La contraseña se cambia desde el servidor, nunca desde aquí. Si la cambias, se cierran todas las sesiones.' : 'Entras con GitHub, sin contraseña.'}</p></div><table><tbody>${seg.sesiones.map(s => h`<tr><td>${navegador(s.aparato)} ${s.esta ? h`<span class="verde">esta sesión</span>` : ''}</td><td class="gris parte">entró con ${s.metodo}, ${cuando(s.creada)}</td><td class="n gris">vista ${cuando(s.vista)}</td></tr>`)}</tbody></table><div class="acciones">${seg.sesiones.length > 1 ? h`<button class="boton" data-ac="cierra">Cerrar las demás</button>` : ''}</div>
-${seg.clave ? h`<div style="margin-top:28px"><h3>Segundo factor</h3>${seg.codigo ? h`<p class="nota"><span class="verde">Activado.</span> Al entrar con contraseña se pide el código de tu móvil.</p>` : h`<p class="nota">Pide un código de tu móvil además de la contraseña. Muy recomendable si el panel está en internet.</p><form class="form" data-f="codigo" style="margin-top:12px"><label>Tu contraseña<input type="password" name="clave" required autocomplete="current-password"></label><button class="boton">Activar</button></form>`}</div>` : ''}</section>`}
+${seg.clave ? h`<div style="margin-top:28px"><h3>Segundo factor</h3>${seg.codigo ? h`<p class="nota"><span class="verde">Activado.</span> Al entrar con contraseña se pide el código de tu móvil.</p>` : h`<p class="nota">Pide un código de tu móvil además de la contraseña. Muy recomendable si el panel está en internet.</p><form class="form" data-f="codigo" style="margin-top:12px"><label>Tu contraseña<input type="password" name="clave" required autocomplete="current-password"></label><button class="boton">Activar</button></form>`}</div>` : ''}</section>
+<section data-p="privacidad"><div class="cab"><h2>Copias de seguridad</h2><p>Folgo hace una al día y guarda las siete últimas. ${seg.copias?.length ? h`<span class="${num(seg.copias.at(-1)) < NHOY - 2 ? 'rojo' : ''}">La última, ${relativo(seg.copias.at(-1))}.</span>` : 'La primera se hace sola en unos minutos.'}</p></div><p class="nota">Están en el mismo disco que tus datos, así que no salvan si se rompe. De vez en cuando, ${enlace('https://github.com/odegaard12/folgo/blob/main/guias/cuidarlo.md', 'lleva una a otro sitio')}.</p></section>`}
 ${privacidad(seg)}`);
   $$('[data-p]', m).forEach(s => { s.hidden = s.dataset.p !== parte });
   importador(recarga); alConectar(m, recarga);
@@ -212,7 +219,7 @@ ${privacidad(seg)}`);
     const du = b.closest('[data-duda]'); if (!du) return; const a = D.porId.get(du.dataset.duda), [f, i] = a.o[0];
     if (ac === 'revisa') {
       const d = await api('/api/actividad/' + a.id).catch(x => avisar(x.message)); if (!d) return;
-      pon($('.cual', du), h`<table class="fren"><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Distancia</th><th></th></tr></thead><tbody>${d.origenes.map((o, k) => h`<tr><td>${FU[o.fuente]} <span class="gris">${o.aparato || ''}</span></td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${hm(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) + ' km' : ''}</td><td class="n">${k ? h`<button class="boton" data-ac="esta" data-seg="${o.seg}" data-km="${o.km || ''}">Usar esta</button> <button class="boton" data-ac="separa" data-fuente="${o.fuente}" data-oid="${o.id}">No es la misma</button> <button class="boton" data-ac="ignora" data-fuente="${o.fuente}" data-oid="${o.id}">Ignorar</button>` : h`<button class="boton lleno" data-ac="vale">Está bien así</button>`}</td></tr>`)}</tbody></table>`);
+      pon($('.cual', du), h`<table class="fren"><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Distancia</th><td></td></tr></thead><tbody>${d.origenes.map((o, k) => h`<tr><td>${FU[o.fuente]} <span class="gris">${o.aparato || ''}</span></td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${hm(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) + ' km' : ''}</td><td class="n">${k ? h`<button class="boton" data-ac="esta" data-seg="${o.seg}" data-km="${o.km || ''}">Usar esta</button> <button class="boton" data-ac="separa" data-fuente="${o.fuente}" data-oid="${o.id}">No es la misma</button> <button class="boton" data-ac="ignora" data-fuente="${o.fuente}" data-oid="${o.id}">Ignorar</button>` : h`<button class="boton lleno" data-ac="vale">Está bien así</button>`}</td></tr>`)}</tbody></table>`);
     }
     const c = ac === 'vale' ? [f, i, { vista: true }] : ac === 'esta' ? [f, i, { seg: +b.dataset.seg || null, km: +b.dataset.km || null, vista: true }] : ac === 'separa' ? [b.dataset.fuente, b.dataset.oid, { aparte: true }] : ac === 'ignora' ? [b.dataset.fuente, b.dataset.oid, { descarta: true }] : null;
     if (c && await manda('/api/correccion', { fuente: c[0], id: c[1], cambios: c[2] }, 'Corregido.')) recarga();
@@ -245,7 +252,7 @@ ${seg.github ? h`<dt>GitHub</dt><dd>Sabe que entras aquí. Folgo solo lee tu nú
 ${D.navegador ? h`<details><summary>Cookies y lo que queda en este aparato</summary><p class="nota">No hay cookies. En este navegador quedan tus actividades, las claves que pongas, el tema y las vistas que eliges. Se van si borras los datos del sitio. La página la sirve GitHub, que ve tu IP como cualquier web que visitas.</p></details>` : h`<details><summary>Cookies y lo que queda en este aparato</summary><p class="nota">Una cookie mantiene tu sesión 14 días como mucho. Otra dura 10 minutos y solo aparece al entrar con GitHub o conectar Strava. Son imprescindibles, por eso no te sale ningún aviso. El navegador recuerda además el tema, las vistas que eliges y los últimos datos cargados, para verlos sin conexión; al salir, esos datos se borran.</p></details>
 <details><summary>Lo que apunta el servidor sobre quien entra</summary><p class="nota">De cada sesión, el navegador y las horas. De cada intento de entrar, la IP, que se borra sola, normalmente en media hora.</p></details>`}
 <h3>Llevarte tus datos</h3><p class="nota">Un zip con tablas que abre cualquier hoja de cálculo. Lleva tus rutas y tu salud: guárdalo bien.</p><p class="acciones"><a class="boton" href="/api/mis-datos" download="folgo-mis-datos.zip" data-ac="baja">Descargar todo</a></p>
-<h3>Borrar datos</h3><p class="nota">Se borran de aquí para siempre; en Strava y los demás siguen igual. La fuente que borres se desconecta. ${D.navegador ? 'Las copias que hayas guardado' : 'Si borras todo, se va también la copia que haya en el servidor; las que hayas sacado fuera'} siguen donde estén.</p>
+<h3>Borrar datos</h3><p class="nota">Se borran de aquí para siempre; en Strava y los demás siguen igual. La fuente que borres se desconecta. ${D.navegador ? 'Las copias que hayas guardado' : 'Se borran también las copias automáticas y, si borras todo, la que hicieras tú en el servidor. Las que hayas sacado fuera'} siguen donde estén.</p>
 <form class="form" data-f="borra" style="margin-top:12px"><label>Qué<select name="que">${hay.map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label>${seg.clave ? h`<label>Tu contraseña<input type="password" name="clave" required autocomplete="current-password"></label>` : ''}<button class="boton rojo">Borrar</button></form>
 <p class="nota" style="margin-top:28px">Folgo es un proyecto personal y libre. No pertenece a Strava, intervals.icu, Hevy ni a ninguna marca de relojes, y sus consejos no son médicos.</p></section>`;
 }
@@ -304,21 +311,27 @@ document.addEventListener('click', async e => { if (e.target.closest('[data-inst
 const ZIPS = [['Xiaomi', 'En la web de tu cuenta Xiaomi: Privacidad, Gestionar tus datos, Mi Fitness. Si el zip lleva clave, te la pediré.'], ['Huawei', 'En la app Salud: Yo, tu cuenta, Centro de privacidad, Solicitar tus datos. La clave es la que elegiste al pedirlo.'], ['Garmin', 'Cuenta de Garmin en la web: Gestión de datos, Exportar tus datos.'], ['Strava', 'En la web: Ajustes, Mi cuenta, Descargar o eliminar tu cuenta, Solicitar tu archivo. Solo descarga, no borra nada.'], ['Amazfit', 'Zepp: Perfil, Ajustes, Cuenta, Exportar datos.']];
 const Q = { fase: 'nada' }, espera = ms => new Promise(s => setTimeout(s, ms));
 const resumen = r => [r.nuevas ? plural(r.nuevas, 'entreno nuevo', 'entrenos nuevos') : 'Ningún entreno nuevo', r.actividades > r.nuevas ? `${nf(r.actividades - r.nuevas)} ya estaban` : '', r.dias ? plural(r.dias, 'día', 'días') + ' de sueño, pasos o pulso' : '', r.fuera ? `${plural(r.fuera, 'no está', 'no están')} en ${MANDA[D.manda] || 'la fuente que manda'} y ${r.fuera === 1 ? 'queda' : 'quedan'} fuera (en Revisar puedes incluir${r.fuera === 1 ? 'lo' : 'los'})` : '', r.errores ? plural(r.errores, 'fichero no se pudo leer', 'ficheros no se pudieron leer') : ''].filter(Boolean).join(', ') + '.';
+/* Lo que llega desde el menú «Compartir» del teléfono lo guarda sw.js; al abrir un .fit desde el ordenador llega por launchQueue.
+   Nunca se importa solo: otra web podría mandarlo. */
+let llega = [];
+const LLEGA = 'folgo-llega', mira = async () => { const c = await globalThis.caches?.open(LLEGA); for (const k of await c?.keys() || []) { const r = await c.match(k); llega.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-nombre')))) } await globalThis.caches?.delete(LLEGA) };
+globalThis.launchQueue?.setConsumer(async p => { if (!p.files?.length) return; llega = await Promise.all(p.files.map(f => f.getFile())); location.hash = 'datos/fuentes'; verImporta() });
 function verImporta(ultima) {
   const e = $('#impe'); if (!e) return;
+  if (Q.fase === 'nada' && llega.length) return pon(e, h`<p style="margin:0 0 14px">Has traído <b class="parte">${llega.map(f => f.name).join(', ')}</b>.</p><div class="acciones"><button class="boton lleno" data-imp="llega">Importar</button><button class="boton" data-imp="fuera">Descartar</button></div>`);
   if (Q.fase === 'clave') { pon(e, h`<form class="form" data-f="clavezip"><label>Clave del zip<input type="password" name="clavezip" required maxlength="256" autocomplete="off"></label><button class="boton lleno">Abrir</button><button type="button" class="boton" data-imp="deja">Cancelar</button></form><p class="nota" style="margin-top:10px">${Q.mala ? h`<span class="rojo">Esa clave no abre el zip.</span> Prueba otra vez.` : 'Este zip está cifrado. La clave solo se usa para abrirlo; no se guarda.'}</p>`); $('input', e).focus({ preventScroll: true }); return }
   if (Q.fase === 'subiendo' || Q.fase === 'leyendo') return pon(e, h`<div role="status"><p style="margin:0 0 10px">${Q.fase === 'subiendo' ? `Subiendo ${Q.nombre}` : `Leyendo ${Q.nombre}${Q.leidos ? `, ${nf(Q.leidos)} ficheros` : ''}`}</p><div class="barra" style="max-width:420px"><i style="width:${Q.fase === 'subiendo' ? Q.p : 100}%" class="${Q.fase === 'leyendo' ? 'late' : ''}"></i></div><p class="nota" style="margin-top:10px">Puedes seguir usando el panel, pero no cierres esta pestaña.</p></div>`);
   pon(e, h`<label class="suelta"><input type="file" multiple accept=".zip,.fit,.tcx,.gpx,.gz,.csv,.json"><span class="boton lleno">Elegir archivos</span><span class="gris arrastra">o suéltalos aquí</span></label>${Q.dice ? h`<p class="nota" role="status" style="margin-top:12px">${Q.dice}</p>` : ultima ? h`<p class="nota" style="margin-top:12px">Última vez, ${cuando(ultima.cuando)}: ${resumen(ultima)}</p>` : ''}`);
 }
 async function importador(recarga) {
-  const z = $('#imp'); verImporta();
+  const z = $('#imp'); verImporta(); mira().then(() => llega.length && (verImporta(), z.scrollIntoView({ block: 'center' }))).catch(() => { });
   if (Q.fase === 'nada' && !Q.dice) api('/api/importar').then(d => Q.fase === 'nada' && verImporta(d.ultima)).catch(() => {});
   z.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) sube([...e.target.files], recarga) });
   z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('encima') });
   z.addEventListener('dragleave', e => { if (!z.contains(e.relatedTarget)) z.classList.remove('encima') });
   z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('encima'); if (Q.fase === 'nada' && e.dataTransfer.files.length) sube([...e.dataTransfer.files], recarga) });
   z.addEventListener('submit', e => { if (e.target.dataset.f !== 'clavezip') return; e.preventDefault(); e.stopPropagation(); Q.clave?.(new FormData(e.target).get('clavezip')) });
-  z.addEventListener('click', e => { if (e.target.closest('[data-imp=deja]')) Q.clave?.(null) });
+  z.addEventListener('click', e => { const q = e.target.closest('[data-imp]')?.dataset.imp; if (q === 'deja') Q.clave?.(null); if (q === 'llega' || q === 'fuera') { const l = llega; llega = []; q === 'llega' ? sube(l, recarga) : verImporta() } });
 }
 async function sube(archivos, recarga) {
   if (Q.fase !== 'nada') return;

@@ -3,10 +3,15 @@
 | Para | Orden |
 |---|---|
 | Actualizar | `docker compose pull && docker compose up -d` |
-| Hacer una copia | `docker compose exec folgo python -m folgo copia` y `docker compose cp folgo:/datos/copia.db .` |
+| Volver a los datos de otro día | `docker compose exec folgo python -m folgo recuperar 2026-12-31` |
+| Sacar una copia fuera | `docker compose exec folgo python -m folgo copia` y `docker compose cp folgo:/datos/copia.db .` |
 | Cambiar la contraseña | `docker compose exec folgo python -m folgo contrasena` |
 | Quitar el segundo factor si pierdes el móvil | `docker compose exec folgo python -m folgo quitar-codigo` |
 | Ver qué pasa | `docker compose logs folgo` |
+
+Folgo hace una copia al día y guarda las siete últimas. Sin día, `recuperar` dice de cuáles hay. No hace falta parar nada, la contraseña y las conexiones se quedan como están, y lo que había antes se guarda por si acaso.
+
+Esas copias están en el mismo disco que tus datos: si se rompe, se van con él. Saca una fuera de vez en cuando.
 
 La copia lleva tus datos de salud y las claves que hayas conectado: guárdala como guardarías una contraseña.
 
@@ -19,13 +24,13 @@ En Datos, Privacidad:
 - **Descargar todo** da un zip con tablas CSV y tus ajustes, sin contraseñas ni claves. Sirve para usarlo en otro sitio; para restaurar Folgo, usa la copia de arriba.
 - **Borrar** quita una fuente, lo del cuerpo o todo, y desconecta lo que borres. En Strava y los demás no cambia nada.
 
-Al borrar todo se elimina también `copia.db` del servidor. Las copias que hayas sacado fuera las borras tú.
+Al borrar se eliminan las copias automáticas y, si borras todo, también `copia.db`. Las copias que hayas sacado fuera las borras tú.
 
 ## Si vienes de la 1.0
 
 Tus datos estaban en la carpeta `datos/` y ahora van en un volumen de Docker. Para seguir con la carpeta, crea `docker-compose.override.yml` con `services: {folgo: {volumes: ["./datos:/datos"]}}`.
 
-## Recuperar una copia
+## Recuperar una copia que sacaste fuera
 
 ```sh
 docker compose stop folgo

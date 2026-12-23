@@ -1,4 +1,4 @@
-"""Órdenes: servir, contrasena, quitar-codigo, copia, sincronizar, importar RUTA, importar-dreeve RUTA, demo, demo-web RUTA,
+"""Órdenes: servir, contrasena, quitar-codigo, copia, recuperar [DÍA], sincronizar, importar RUTA, importar-dreeve RUTA, demo, demo-web RUTA,
 navegador-web RUTA [PIEZAS]."""
 import getpass
 import logging
@@ -57,6 +57,16 @@ def main():
         print("Segundo factor quitado.")
     elif orden == "copia":
         print("Copia hecha en", bd.copia())
+    elif orden == "recuperar":
+        from . import unir
+        if len(sys.argv) != 3:
+            sys.exit(f"Escribe el día detrás. Hay copia de: {', '.join(bd.copias()) or 'ninguno'}")
+        try:
+            bd.recuperar(sys.argv[2])
+        except ValueError as e:
+            sys.exit(str(e))
+        print("%s registros -> %s actividades" % unir.recalcular())
+        print("Recuperado. Lo que había está en copias/antes-de-recuperar.db. Hay que volver a entrar.")
     elif orden == "sincronizar":
         from . import sincro
         sincro.ciclo()

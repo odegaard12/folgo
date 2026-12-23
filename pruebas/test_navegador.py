@@ -70,3 +70,15 @@ class Navegador(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_compartir_llega_a_quien_lo_recibe():
+    """El teléfono manda el archivo a donde diga el manifiesto: tiene que ser justo lo que atiende sw.js."""
+    raiz = Path(__file__).parents[1] / "folgo"
+    for manifiesto, sw, ruta, atiende in (("web/manifiesto.webmanifest", "web/sw.js", "/compartir", "u.pathname === '/compartir'"),
+                                          ("web_navegador/folgo.webmanifest", "web_navegador/sw.js", "./compartir", "aqui.href + 'compartir'")):
+        m, codigo = json.loads((raiz / manifiesto).read_text("utf-8")), (raiz / sw).read_text("utf-8")
+        assert m["share_target"]["action"] == ruta and atiende in codigo
+        assert f"getAll('{m['share_target']['params']['files'][0]['name']}')" in codigo
+        for s in m.get("screenshots", []):
+            assert (raiz.parent / "docs" / s["src"].removeprefix("../")).exists()

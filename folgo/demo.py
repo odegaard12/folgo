@@ -129,7 +129,7 @@ SIN_SERVIDOR = """globalThis.FOLGO_HOY = '%s';
     if (typeof u !== 'string' || !u.startsWith('/')) return de(u, o);
     if (o?.method === 'POST') return J({ error: 'Esto es una demostración: aquí no se guarda nada.' }, 403);
     if (u.startsWith('/api/actividad/')) { fichas ||= de('api/fichas.json').then(r => r.json()); return J((await fichas)[decodeURIComponent(u.slice(15))] ?? null) }
-    const fijo = { '/api/ocultas': [], '/api/seguridad': { sesiones: [], codigo: true, clave: true }, '/api/importar': { fase: 'nada' } }[u];
+    const fijo = { '/api/ocultas': [], '/api/seguridad': { copias: [], sesiones: [], codigo: true, clave: true }, '/api/importar': { fase: 'nada' } }[u];
     return fijo ? J(fijo) : de(u.slice(1) + '.json');
   };
 }

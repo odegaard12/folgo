@@ -68,7 +68,7 @@ export function graf(el, o) {
 /* Los mismos números en una tabla, para quien no pueda usar la gráfica. */
 export const tabla = (o) => h`<details class="tabla"><summary>Ver en tabla</summary><div class="desliza"><table><thead><tr><th>Fecha</th>${o.series.filter(s => !s.mudo).map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${o.x.map((x, i) => [x, i]).reverse().slice(0, 120).map(([x, i]) => h`<tr><td>${/^\d{4}-/.test(x) ? fecha(x) : x}</td>${o.series.filter(s => !s.mudo).map(s => h`<td class="n">${s.y[i] == null ? '' : (s.fmt || o.fmt || (y => nf(y, 1)))(s.y[i])}</td>`)}</tr>`)}</tbody></table></div></details>`;
 
-export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i style="background:${s.color}"></i>${s.n}</li>`)}</ul>`;
+export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i class="${s.tipo}" style="background:${s.color}"></i>${s.n}</li>`)}</ul>`;
 /* Un día por barra, si caben. Si quedarían como un código de barras, la media de cada semana o de cada mes. */
 export function porTramos(o, ancho) {
   if (ancho / o.x.length >= 4) return o;

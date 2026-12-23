@@ -1,8 +1,10 @@
 """SQLite: lo que llega de cada fuente se guarda tal cual; las actividades unidas se recalculan."""
+import contextlib
 import json
 import os
+import shutil
 import sqlite3
-from contextlib import contextmanager
+from datetime import date
 
 from . import config
 
@@ -32,7 +34,7 @@ CREATE TABLE IF NOT EXISTS intento(cuando INTEGER, ip TEXT);
 """
 
 
-@contextmanager
+@contextlib.contextmanager
 def abrir():
     """Conexión con transacción: confirma al salir bien, deshace si hay error y siempre cierra."""
     config.DATOS.mkdir(parents=True, exist_ok=True)
@@ -54,6 +56,48 @@ def copia():
         c.execute("VACUUM INTO ?", (str(d),))
     d.chmod(0o600)
     return d
+
+
+def copias():
+    """Días de los que hay copia automática, del más viejo al más nuevo."""
+    return sorted(p.stem[6:] for p in (config.DATOS / "copias").glob("folgo-????-??-??.db"))
+
+
+def copia_del_dia(hoy=None):
+    """Una al día y se quedan las siete últimas. Van en el mismo disco: salvan de un error, no de una avería."""
+    hoy, d = hoy or date.today().isoformat(), config.DATOS / "copias"
+    if hoy in copias():
+        return
+    d.mkdir(mode=0o700, exist_ok=True)
+    if shutil.disk_usage(d).free < 5 * (config.DATOS / "folgo.db").stat().st_size:
+        raise OSError("no queda sitio en el disco")
+    nueva = d / "nueva.db"             # hasta que no está entera no lleva nombre de copia
+    nueva.unlink(missing_ok=True)
+    with abrir() as c:
+        c.execute("VACUUM INTO ?", (str(nueva),))
+    nueva.chmod(0o600)
+    nueva.replace(d / f"folgo-{hoy}.db")
+    for viejo in copias()[:-7]:
+        (d / f"folgo-{viejo}.db").unlink()
+
+
+def recuperar(dia):
+    """Vuelve a los datos de ese día sin parar Folgo. La contraseña y las conexiones se quedan como están ahora."""
+    if dia not in copias():
+        raise ValueError(f"No hay copia de ese día. Hay de: {', '.join(copias()) or 'ninguno'}")
+    d = config.DATOS / "copias"
+    with contextlib.closing(sqlite3.connect(f"file:{d / f'folgo-{dia}.db'}?mode=ro", uri=True)) as vieja:
+        if vieja.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise ValueError("Esa copia está estropeada. No se ha cambiado nada.")
+        copia().replace(d / "antes-de-recuperar.db")
+        queda = {k: leer(k) for k in ("clave", "totp", "claves", "strava_refresco")}
+        with contextlib.closing(sqlite3.connect(config.DATOS / "folgo.db", timeout=30)) as c:
+            vieja.backup(c)
+    preparar()
+    for k, v in queda.items():
+        guardar(k, v)
+    with abrir() as c:
+        c.execute("DELETE FROM sesion")            # una sesión cerrada desde entonces no puede volver a valer
 
 
 def preparar():

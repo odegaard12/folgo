@@ -1,5 +1,6 @@
 """Lo que el panel necesita, ya calculado."""
 import json
+from bisect import bisect_right
 
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
@@ -28,8 +29,9 @@ def todo():
         filas = [dict(r) for r in c.execute("SELECT * FROM actividad ORDER BY inicio")]
         bien = [dict(r) for r in c.execute("SELECT * FROM bienestar ORDER BY dia")]
         fuerza = [list(r) for r in c.execute("SELECT dia,ejercicio,peso,reps,volumen,seg FROM fuerza ORDER BY dia")]
-        resumenes = {r[0]: json.loads(r[1]) for r in c.execute(
-            "SELECT id,resumen FROM detalle WHERE fuente='strava' AND resumen IS NOT NULL")}
+        revisadas = c.execute("SELECT COUNT(*) FROM detalle WHERE fuente='strava' AND resumen IS NOT NULL").fetchone()[0]
+        mejores = {r[0]: json.loads(r[1]) for r in c.execute(
+            "SELECT id,json_extract(resumen,'$.esfuerzos') e FROM detalle WHERE fuente='strava' AND e<>'[]'")}
         latidos = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
             "SELECT fuente,id,latidos FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
         registros = dict(c.execute("SELECT fuente,COUNT(*) FROM origen GROUP BY fuente").fetchall())
@@ -48,7 +50,7 @@ def todo():
             acts[-1]["z"] = _zonas(lat, maximo)
         if familia(a["deporte"]) == "correr":
             for f, i in o:
-                for nombre, _, seg in resumenes.get(i, {}).get("esfuerzos", []) if f == "strava" else []:
+                for nombre, _, seg in mejores.get(i, []) if f == "strava" else []:
                     if nombre in MEDIDAS:
                         esfuerzos.setdefault(nombre, []).append([seg, a["id"]])
     return {"acts": acts, "bienestar": bien, "fuerza": fuerza, "metas": bd.leer("metas", METAS),
@@ -56,7 +58,7 @@ def todo():
             "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
             "estado": bd.leer("estado", {}), "registros": registros, "reglas": bd.leer("reglas", []),
             "manda": bd.leer("manda"), "sueltas": bd.leer("sueltas", []),
-            "detalles": [len(resumenes), registros.get("strava", 0)],
+            "detalles": [revisadas, registros.get("strava", 0)],
             "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": bd.leer("demo", False)}
 
 
@@ -74,9 +76,9 @@ def ocultas():
 
 def _zonas(latidos, maximo):
     """Segundos en cada zona, a partir de los segundos que se pasó en cada pulsación."""
-    z = [0] * 5
+    z, limites = [0] * 5, [q * maximo for q in ZONAS]
     for ppm, seg in latidos.items():
-        z[sum(int(ppm) >= q * maximo for q in ZONAS)] += seg
+        z[bisect_right(limites, int(ppm))] += seg
     return z
 
 

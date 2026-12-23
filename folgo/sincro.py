@@ -68,6 +68,11 @@ def bucle():
             ciclo()
         except Exception:
             log.exception("ciclo")
+        try:
+            with _turno:               # ni a medias de una sincronización ni de un borrado
+                bd.copia_del_dia()
+        except Exception:
+            log.exception("copia del día")
         _ya.wait(config.CADA)
         _ya.clear()
 
