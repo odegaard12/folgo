@@ -8,7 +8,7 @@ export const h = (s, ...v) => new Html(s.reduce((a, t, i) => a + esc(v[i - 1]) +
 export const pon = (el, x) => { (typeof el === 'string' ? $(el) : el).innerHTML = esc(x) };
 
 export async function api(ruta, cuerpo) {
-  const r = await fetch(ruta, cuerpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {});
+  const r = await fetch(ruta, cuerpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}).catch(() => { throw new Error('No hay conexión con el servidor.') });
   if (r.status === 401 && !ruta.startsWith('/acceso')) { location.href = '/acceso'; throw new Error('Sesión cerrada') }
   const d = await r.json().catch(() => ({ error: 'El servidor no responde bien' }));
   if (!r.ok) throw new Error(d.error || 'Error');

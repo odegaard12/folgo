@@ -4,7 +4,7 @@ addEventListener('install', () => skipWaiting());
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(acceso|strava|salud|api\/(seguridad|importar|ocultas))/.test(u.pathname)) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(acceso|strava|salud|api\/(seguridad|importar|ocultas|mis-datos))/.test(u.pathname)) return;
   e.respondWith((async () => {
     try {
       const r = await fetch(e.request);

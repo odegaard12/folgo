@@ -1,4 +1,4 @@
-import { color } from './util.js';
+import { color, guardado } from './util.js';
 
 export function decodificar(s) {
   const p = []; let i = 0, a = 0, o = 0;
@@ -12,8 +12,8 @@ export const aMundo = pts => pts.map(q => [WX(q[1]), WY(q[0])]);
 /* Mapa propio: teselas de OpenStreetMap debajo y las rutas en un lienzo encima. */
 export class Mapa {
   constructor(el, { alElegir, fijo } = {}) {
-    this.el = el; this.rutas = []; this.calor = false; this.sel = null; this.punto = null; this.x = .5; this.y = .5; this.z = 3; this.tes = new Map();
-    el.classList.add('mapa'); el.innerHTML = `<div class="tes"></div><canvas></canvas>${fijo ? '' : '<div class="zoom"><button aria-label="Acercar">+</button><button aria-label="Alejar">&minus;</button></div>'}<a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;
+    this.el = el; this.fondo = !guardado('sinFondo', false); this.rutas = []; this.calor = false; this.sel = null; this.punto = null; this.x = .5; this.y = .5; this.z = 3; this.tes = new Map();
+    el.classList.add('mapa'); el.innerHTML = `<div class="tes"></div><canvas></canvas>${fijo ? '' : '<div class="zoom"><button aria-label="Acercar">+</button><button aria-label="Alejar">&minus;</button></div>'}<a class="osm" ${guardado('sinFondo', false) ? 'hidden' : ''} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;
     this.capa = el.children[0]; this.c = el.children[1]; new ResizeObserver(() => this.pinta()).observe(el);
     if (fijo) return;
     const [mas, menos] = el.querySelectorAll('.zoom button'); mas.onclick = () => this.zoom(1, el.clientWidth / 2, el.clientHeight / 2); menos.onclick = () => this.zoom(-1, el.clientWidth / 2, el.clientHeight / 2);
@@ -46,7 +46,7 @@ export class Mapa {
   pinta() {
     const W = this.el.clientWidth, H = this.el.clientHeight; if (!W) return;
     const S = this.S, zt = Math.max(0, Math.min(18, Math.round(this.z))), n = 2 ** zt, lado = S / n, ox = this.x * S - W / 2, oy = this.y * S - H / 2, usa = new Set();
-    for (let ty = Math.max(0, Math.floor(oy / lado)); ty <= Math.min(n - 1, Math.floor((oy + H) / lado)); ty++) for (let tx = Math.floor(ox / lado); tx <= Math.floor((ox + W) / lado); tx++) {
+    if (this.fondo) for (let ty = Math.max(0, Math.floor(oy / lado)); ty <= Math.min(n - 1, Math.floor((oy + H) / lado)); ty++) for (let tx = Math.floor(ox / lado); tx <= Math.floor((ox + W) / lado); tx++) {
       const k = `${zt}/${tx}/${ty}`; usa.add(k); let i = this.tes.get(k);
       if (!i) { i = new Image(); i.alt = ''; i.draggable = false; i.onload = () => i.classList.add('ya'); i.src = `https://tile.openstreetmap.org/${zt}/${((tx % n) + n) % n}/${ty}.png`; this.tes.set(k, i); this.capa.append(i) }
       i.style.width = i.style.height = Math.ceil(lado) + 'px'; i.style.transform = `translate(${Math.round(tx * lado - ox)}px,${Math.round(ty * lado - oy)}px)`;

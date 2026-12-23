@@ -10,6 +10,8 @@
 - Cinco intentos cada 15 minutos por IP. Sesiones revocables; en la base solo se guarda su huella.
 - Política de contenido estricta, sin código de terceros ni estadísticas. Lo único externo son las teselas de OpenStreetMap, que reciben la zona del mapa que miras.
 - Las claves que conectas se guardan en tu base y no vuelven a salir hacia el navegador.
+- Borrar datos vuelve a pedir la contraseña. La descarga de tus datos no lleva claves.
+- La IP de cada intento de entrar se borra sola, normalmente en media hora.
 - El modo sin conexión guarda la última vista en el móvil. Al salir de la sesión se borra.
 
 ## Qué no cubre

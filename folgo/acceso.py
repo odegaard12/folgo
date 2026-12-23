@@ -130,6 +130,14 @@ def anotar_intento(ip, via="clave"):
     return True
 
 
+def limpiar():
+    """Las IP de los intentos y las sesiones caducadas no se guardan ni un ciclo de más."""
+    ahora = int(time.time())
+    with bd.abrir() as c:
+        c.execute("DELETE FROM intento WHERE cuando<?", (ahora - VENTANA,))
+        c.execute("DELETE FROM sesion WHERE caduca<?", (ahora,))
+
+
 def olvidar_intentos(ip, via="clave"):
     with bd.abrir() as c:
         c.execute("DELETE FROM intento WHERE ip=?", (f"{via}:{ip}",))
@@ -166,6 +174,11 @@ def sesiones(actual):
         return [{"id": r["huella"][:16], "creada": r["creada"], "vista": r["vista"], "metodo": r["metodo"],
                  "aparato": r["aparato"], "esta": r["huella"] == actual}
                 for r in c.execute("SELECT * FROM sesion WHERE caduca>? ORDER BY vista DESC", (int(time.time()),))]
+
+
+def reciente(huella, segundos=600):
+    with bd.abrir() as c:
+        return bool(c.execute("SELECT 1 FROM sesion WHERE huella=? AND creada>?", (huella, int(time.time()) - segundos)).fetchone())
 
 
 def cerrar(huella):

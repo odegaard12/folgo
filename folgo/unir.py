@@ -4,6 +4,7 @@ Lo recibido no se toca nunca: aquí solo se decide qué registros son la misma a
 gana en cada campo. Las correcciones hechas a mano mandan sobre todo lo demás.
 """
 import json
+import threading
 from datetime import datetime
 
 from . import bd
@@ -12,6 +13,7 @@ from .deportes import CON_DISTANCIA, GENERICO, SIN_DISTANCIA, aplicar_reglas, co
 PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
 SOLAPE = 0.6         # parte de la actividad corta que tiene que coincidir en el tiempo
+_uno = threading.Lock()
 DUDA = 0.15          # diferencia entre fuentes a partir de la cual se marca para revisar
 
 
@@ -130,6 +132,11 @@ def _latidos():
 
 
 def recalcular():
+    with _uno:       # si lo piden a la vez la web y la sincronización, el segundo tiene que ver lo que cambió el primero
+        return _recalcular()
+
+
+def _recalcular():
     _latidos()
     reglas, manda = bd.leer("reglas", []), bd.leer("manda")
     with bd.abrir() as c:

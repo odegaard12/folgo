@@ -52,7 +52,7 @@ input,select{height:40px;padding:0 12px;border:1px solid var(--linea2);border-ra
 .leyenda{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--apagado);font-size:13px;margin-bottom:10px}.leyenda li{display:flex;align-items:center;gap:7px}
 details.tabla{margin-top:6px;font-size:13px;color:var(--apagado)}summary{cursor:pointer;width:max-content;padding:6px 0}.tabla .desliza{max-height:320px;overflow:auto}.tabla td{padding:5px 12px 5px 0}
 #globo{position:fixed;z-index:60;top:0;left:0;pointer-events:none;background:var(--alto);border:1px solid var(--linea2);border-radius:10px;padding:10px 13px;font-size:13px;opacity:0;transition:opacity .12s;min-width:130px}#globo.ve{opacity:1}#globo b{display:block;margin-bottom:3px}#globo span{display:flex;align-items:center;gap:7px;color:var(--apagado)}#globo em{font-style:normal;color:var(--tinta);margin-left:auto;padding-left:18px;font-weight:600}#globo .tot{border-top:1px solid var(--linea);margin-top:4px;padding-top:4px}
-#aviso{position:fixed;z-index:70;left:50%;bottom:32px;transform:translate(-50%,20px);background:var(--tinta);color:var(--fondo);padding:11px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s var(--curva);max-width:calc(100vw - 32px)}#aviso.ve{opacity:1;transform:translate(-50%,0)}
+#aviso{position:fixed;z-index:70;left:50%;bottom:32px;transform:translate(-50%,20px);background:var(--tinta);color:var(--fondo);padding:11px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s var(--curva);width:max-content;max-width:calc(100vw - 32px)}#aviso.ve{opacity:1;transform:translate(-50%,0)}
 .calorh{display:grid;grid-template-columns:36px repeat(18,1fr);gap:3px;font-size:12px;color:var(--apagado)}.calorh>i{width:auto;height:auto;aspect-ratio:1;border-radius:4px;background:var(--linea)}.calorh span{align-self:center}.calorh .h{text-align:center}
 /* mapa */
 .mapa{position:relative;overflow:hidden;background:var(--alto);border-radius:12px;isolation:isolate}.mapa .tes,.mapa canvas{position:absolute;inset:0;width:100%;height:100%}.mapa .tes img{position:absolute;top:0;left:0;opacity:0;transition:opacity .2s;max-width:none}.mapa .tes img.ya{opacity:1}[data-tema=oscuro] .mapa .tes{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.85) saturate(.35)}[data-tema=claro] .mapa .tes{filter:saturate(.35) opacity(.85)}
@@ -74,6 +74,26 @@ dialog{border:0;padding:0;color:inherit;background:var(--fondo);margin:0 0 0 aut
 .larga th:nth-child(n+4),.larga td:nth-child(n+4){display:none}.larga .km{display:table-cell!important}.fcab,.fcu{padding-left:20px;padding-right:20px}.tiempo{grid-template-columns:auto 1fr}.tiempo output{grid-column:1/-1;text-align:left}.semana{gap:6px}.metas li{grid-template-columns:96px 1fr 128px}input[type=search]{width:100%}input,select{font-size:16px}.calorh{gap:2px;grid-template-columns:28px repeat(18,1fr);font-size:10px}.datos>div{grid-template-columns:96px 1fr}}
 td.gris.parte{white-space:normal}b.parte{overflow-wrap:anywhere}.datos dd b{font-weight:inherit;white-space:nowrap}
 @media(max-width:900px){main details{overflow-x:auto}main details:not(.tabla) td.gris:not(:first-child){white-space:normal}}
+/* la última línea de cada bloque sobra: ya la pone el bloque siguiente */
+section table:last-child tr:last-child td,section>.fuentes:last-child>li:last-child,.duda:last-child{border-bottom:0}
+/* privacidad */
+.acciones:empty{display:none}
+.sale{display:grid;grid-template-columns:240px 1fr;border-top:1px solid var(--linea);max-width:900px}.sale dt,.sale dd{padding:12px 0;border-bottom:1px solid var(--linea)}.sale dd{color:var(--apagado)}
+.llave{display:flex;align-items:center;gap:14px;margin:20px 0 14px}.llave button{flex:none;width:52px;height:32px;border-radius:16px;border:1px solid var(--linea2);position:relative;transition:background-color .2s}.llave button::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--apagado);transition:transform .2s var(--curva),background-color .2s}.llave [aria-checked=true]{background:var(--tinta);border-color:var(--tinta)}.llave [aria-checked=true]::after{transform:translateX(20px);background:var(--fondo)}
+#privacidad details .nota{padding-bottom:12px}#privacidad h3{margin-top:28px}
+.strava{font-weight:700;color:#fc5200;text-underline-offset:3px;white-space:nowrap}[data-tema=claro] .strava{color:var(--tinta)}
+#irdatos{display:none;align-items:center;text-decoration:none}
+/* teléfono: seis secciones abajo y Datos arriba, cifras legibles y dedos con sitio */
+@media(max-width:900px){#nav a[href="#datos"]{display:none}#irdatos{display:inline-flex}#irdatos[aria-current]{color:var(--tinta);font-weight:600}#nav a{font-size:11.5px}#pie{gap:0}
+.form label input,.form label select{font-size:16px;min-height:44px}.boton{min-height:44px}th button{min-height:40px}summary{padding:12px 0}
+.roda text{font-size:17px}.calorh{font-size:11px;grid-template-columns:28px repeat(18,minmax(0,1fr))}.osm{font-size:12px;padding:5px 9px}.semana span{font-size:12.5px}}
+@media(max-width:560px){.fcab span{display:none}.fcab [data-ir]{min-width:44px;font-size:24px;line-height:1}.fcab{padding-block:7px}
+.metas li,.zonas li{grid-template-columns:1fr auto;gap:7px 14px}.metas .barra,.zonas .barra{grid-row:2;grid-column:1/-1}.metas{gap:18px}.zonas li{padding:8px 0}
+.fz th:nth-child(3),.fz td:nth-child(3),.fz th:nth-child(6),.fz td:nth-child(6){display:none}.fz .chispa{width:96px}
+.fren thead{display:none}.fren tr:last-child{border-bottom:0!important}.fren tr{display:grid;grid-template-columns:1fr auto auto auto;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--linea)}.fren td{border:0;padding:0}.fren td:last-child{grid-column:1/-1;text-align:left;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.sale{grid-template-columns:1fr}.sale dt{border:0;padding-bottom:0}.sale dd{padding-top:2px}.form[data-f=borra] label,.form[data-f=borra] select,.form[data-f=borra] input{width:100%}}
+@media(max-width:360px){td,th{padding-right:8px}.semana span{font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}#nav a{font-size:10.5px}}
+@media(max-width:900px) and (max-height:480px){#cabecera{position:static}main{padding-top:20px}.grande{height:74vh}}
 /* el año en imágenes */
 .abajo{text-align:center;margin-top:18px}
 #anio{width:100vw;margin:0;border:0;overflow:hidden}#anio[open]{display:flex;flex-direction:column;align-items:center}#anio .fcab{width:100%;border:0}#anio .pasos{flex:1;gap:5px}.pasos i{flex:1;height:3px;border-radius:2px;background:var(--linea2)}.pasos i.ya{background:var(--tinta)}

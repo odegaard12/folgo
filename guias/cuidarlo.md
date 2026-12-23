@@ -12,6 +12,15 @@ La copia lleva tus datos de salud y las claves que hayas conectado: guárdala co
 
 En [`.env.ejemplo`](../.env.ejemplo) están todas las opciones, como entrar con GitHub, la zona horaria o dejar las claves fijas en el servidor. Lo que pongas ahí manda sobre lo que se conecte desde la web.
 
+## Llevarte o borrar tus datos
+
+En Datos, Privacidad:
+
+- **Descargar todo** da un zip con tablas CSV y tus ajustes, sin contraseñas ni claves. Sirve para usarlo en otro sitio; para restaurar Folgo, usa la copia de arriba.
+- **Borrar** quita una fuente, lo del cuerpo o todo, y desconecta lo que borres. En Strava y los demás no cambia nada.
+
+Al borrar todo se elimina también `copia.db` del servidor. Las copias que hayas sacado fuera las borras tú.
+
 ## Si vienes de la 1.0
 
 Tus datos estaban en la carpeta `datos/` y ahora van en un volumen de Docker. Para seguir con la carpeta, crea `docker-compose.override.yml` con `services: {folgo: {volumes: ["./datos:/datos"]}}`.

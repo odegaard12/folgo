@@ -65,12 +65,14 @@ Desde junio de 2026 Strava exige suscripción para conectar aplicaciones propias
 - [Abrirlo desde el móvil](guias/movil.md): https con Tailscale, Caddy o Cloudflare, instalarlo como aplicación y entrar con GitHub
 - [Importar archivos](guias/archivos.md): qué se aprovecha de cada marca y cómo venir de Dreeve
 - [Actualizar, copiar y recuperar](guias/cuidarlo.md)
-- [Seguridad](SECURITY.md), [cambios](CHANGELOG.md) y [cómo colaborar](CONTRIBUTING.md)
+- [Llevarte o borrar tus datos](guias/cuidarlo.md#llevarte-o-borrar-tus-datos)
+- [Privacidad y cookies](https://odegaard12.github.io/folgo/privacidad.html), [seguridad](SECURITY.md), [cambios](CHANGELOG.md) y [cómo colaborar](CONTRIBUTING.md)
 
 ## Límites
 
 - Strava deja 1.000 lecturas al día. Las calorías y las mejores marcas se piden poco a poco, así que un historial largo tarda unas horas en completarse.
 - El sueño de Huawei todavía no se lee, y el zip de Amazfit está sin comprobar con uno real.
-- Los consejos son orientativos y no sustituyen a un profesional.
+- Los consejos son orientativos y no sustituyen a un médico.
+- Es un proyecto independiente: no pertenece a Strava, intervals.icu, Hevy ni a ninguna marca de relojes.
 
 Hecho con Python, Starlette y SQLite; la interfaz es JavaScript sin dependencias. Licencia [MIT](LICENSE). Mapas © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).

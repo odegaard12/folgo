@@ -1,4 +1,5 @@
 """Strava: API oficial, solo lectura."""
+import base64
 import json
 
 from .. import bd, config
@@ -23,6 +24,13 @@ def canjear(**datos):
 
 def token():
     return canjear(grant_type="refresh_token", refresh_token=bd.leer("strava_refresco") or config.STRAVA_REFRESCO)
+
+
+def revocar():
+    """Le dice a Strava que Folgo ya no tiene permiso. Olvidar la clave aquí no basta: allí seguiría autorizado."""
+    par = base64.b64encode(f"{config.STRAVA_ID}:{config.STRAVA_SECRETO}".encode()).decode()
+    pedir("https://www.strava.com/oauth/revoke", datos={"token": bd.leer("strava_refresco"), "token_type_hint": "refresh_token"},
+          cabeceras={"Authorization": "Basic " + par})
 
 
 def _get(tok, ruta, **p):

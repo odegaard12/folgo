@@ -2,8 +2,9 @@
 import logging
 import threading
 import time
+from contextlib import contextmanager
 
-from . import bd, config, unir
+from . import acceso, bd, config, unir
 from .fuentes import Limite, SinPermiso, hevy, intervals, strava
 
 log = logging.getLogger("folgo")
@@ -30,12 +31,26 @@ def ciclo():
                 e["error"] = "La clave no vale o ha caducado"
             except Limite:
                 e["error"] = "Límite de peticiones; se reintenta en el próximo ciclo"
-            except Exception as ex:
+            except (RuntimeError, OSError) as ex:      # fallo del servicio o de la red: no hay nada que arreglar aquí
+                log.warning("sincronizando %s: %s", nombre, ex)
+                e["error"] = "No responde bien; se reintenta solo"
+            except Exception:
                 log.exception("sincronizando %s", nombre)
-                e["error"] = type(ex).__name__
+                e["error"] = "Fallo inesperado; mira los registros del servidor"
         n, u = unir.recalcular()
         bd.guardar("estado", estado)
         log.info("%s registros -> %s actividades", n, u)
+
+
+@contextmanager
+def parada():
+    """Mientras dura, no entra nada nuevo. Falso si la sincronización en marcha no acaba a tiempo."""
+    tengo = _turno.acquire(timeout=20)
+    try:
+        yield tengo
+    finally:
+        if tengo:
+            _turno.release()
 
 
 def trabajando():
@@ -49,6 +64,7 @@ def pedir_ya():
 def bucle():
     while True:
         try:
+            acceso.limpiar()
             ciclo()
         except Exception:
             log.exception("ciclo")

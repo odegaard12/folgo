@@ -1,4 +1,4 @@
-import { h, pon, globo, nf, MES, num, fecha } from './util.js';
+import { h, pon, globo, nf, MES, num, iso, lunes, corta, fecha } from './util.js';
 
 const vivas = new Map();
 const vigia = new ResizeObserver(es => es.forEach(e => { const v = vivas.get(e.target); if (v && Math.abs(v.w - e.contentRect.width) > 2) v.pinta() }));
@@ -21,10 +21,13 @@ export function graf(el, o) {
     const paso = (W - L - R) / n, X = i => L + paso * (i + .5), Y = y => T + (hi - y) / (hi - lo) * (H - T - B);
     let s = '';
     for (let y = lo; y <= hi + u / 9; y += u) s += `<line class="${Math.abs(y) < u / 9 ? 'eje' : 'reja'}" x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${(o.eje || (q => nf(q, u < 1 ? 1 : 0)))(y)}</text>`;
-    const cada = Math.max(1, Math.ceil(n / ((W - L) / 62))), esDia = /^\d{4}-/.test(o.x[0]); let ult = -99, mesAnt = '';
+    const cada = Math.max(1, Math.ceil(n / ((W - L) / 62))), esDia = !o.marcas && /^\d{4}-/.test(o.x[0]);
+    // meses: siempre a saltos iguales (todos, uno sí y uno no, por trimestres...), nunca los que casualmente quepan
+    const cambio = esDia ? o.x.map((_, i) => i).filter(i => i ? o.x[i].slice(0, 7) !== o.x[i - 1].slice(0, 7) : +o.x[0].slice(8) <= 8) : [], junto = Math.min(...cambio.slice(1).map((i, k) => X(i) - X(cambio[k]))), salto = [1, 2, 3, 6].find(k => junto * k >= 38) || 12;
+    cambio.forEach(i => { const k = o.x[i].slice(5, 7) - 1, enero = !k && !o.sinAnio; if (k % salto || X(i) + 24 > W) return; s += `<text x="${X(i)}" y="${H - 5}" class="${enero ? 'fuerte' : ''}">${enero ? o.x[i].slice(0, 4) : MES[k]}</text>` });
+    o.marcas?.forEach(([i, t]) => { s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${t}</text>` });
     o.x.forEach((x, i) => {
-      if (esDia) { const m = x.slice(0, 7); if (m === mesAnt) return; const primero = mesAnt === ''; mesAnt = m; if (primero && +x.slice(8) > 8 || (X(i) - ult) < 48) return; ult = X(i); const enero = !o.sinAnio && x.slice(5, 7) === '01'; s += `<text x="${X(i)}" y="${H - 5}" class="${enero ? 'fuerte' : ''}">${enero ? x.slice(0, 4) : MES[x.slice(5, 7) - 1]}</text>` }
-      else if (i % cada === 0) s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${x}</text>`;
+      if (!esDia && !o.marcas && i % cada === 0) s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${x}</text>`;
     });
     if (o.banda) { const p = o.x.map((_, i) => i).filter(i => o.banda.lo[i] != null); if (p.length) s += `<path class="banda" d="M${p.map(i => X(i).toFixed(1) + ',' + Y(o.banda.hi[i]).toFixed(1)).join('L')}L${p.reverse().map(i => X(i).toFixed(1) + ',' + Y(o.banda.lo[i]).toFixed(1)).join('L')}Z"/>` }
     const an = Math.max(1, Math.min(26, paso - (paso > 5 ? 2 : .6)));
@@ -66,7 +69,15 @@ export function graf(el, o) {
 export const tabla = (o) => h`<details class="tabla"><summary>Ver en tabla</summary><div class="desliza"><table><thead><tr><th>Fecha</th>${o.series.filter(s => !s.mudo).map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${o.x.map((x, i) => [x, i]).reverse().slice(0, 120).map(([x, i]) => h`<tr><td>${/^\d{4}-/.test(x) ? fecha(x) : x}</td>${o.series.filter(s => !s.mudo).map(s => h`<td class="n">${s.y[i] == null ? '' : (s.fmt || o.fmt || (y => nf(y, 1)))(s.y[i])}</td>`)}</tr>`)}</tbody></table></div></details>`;
 
 export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i style="background:${s.color}"></i>${s.n}</li>`)}</ul>`;
-export function bloque(el, o) { pon(el, h`${o.series.filter(s => !s.mudo).length > 1 ? leyenda(o.series.filter(s => !s.mudo)) : ''}<div class="graf"></div>${tabla(o)}`); return graf(el.querySelector('.graf'), o) }
+/* Un día por barra, si caben. Si quedarían como un código de barras, la media de cada semana o de cada mes. */
+export function porTramos(o, ancho) {
+  if (ancho / o.x.length >= 4) return o;
+  const mes = ancho / (o.x.length / 7) < 4, T = new Map();
+  o.x.forEach((d, i) => { const k = mes ? d.slice(0, 7) + '-01' : iso(lunes(num(d))); if (!T.has(k)) T.set(k, []); if (o.series.some(s => s.y[i] > 0)) T.get(k).push(i) });
+  const x = [...T.keys()], media = (y, l) => l.length ? l.reduce((a, i) => a + (y[i] || 0), 0) / l.length : 0;
+  return { ...o, x, rotulo: i => mes ? `Media de ${MES[x[i].slice(5, 7) - 1]} ${x[i].slice(0, 4)}` : `Media de la semana del ${corta(x[i])}`, nota: `Cada barra es la media de ${mes ? 'un mes' : 'una semana'}.`, series: o.series.map(s => ({ ...s, y: x.map(k => media(s.y, T.get(k))) })) };
+}
+export function bloque(el, o) { if (o.tramos) o = porTramos(o, el.clientWidth || 600); pon(el, h`${o.series.filter(s => !s.mudo).length > 1 ? leyenda(o.series.filter(s => !s.mudo)) : ''}<div class="graf"></div>${o.nota ? h`<p class="nota">${o.nota}</p>` : ''}${tabla(o)}`); return graf(el.querySelector('.graf'), o) }
 
 export const chispa = (ys, c, w = 120, a = 28) => {
   const lo = Math.min(...ys), hi = Math.max(...ys), X = i => 3 + i / Math.max(1, ys.length - 1) * (w - 6), Y = y => a - 4 - (y - lo) / (hi - lo || 1) * (a - 8);

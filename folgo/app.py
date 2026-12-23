@@ -1,12 +1,14 @@
 """Servidor web. Todo exige sesión salvo lo que está en PUBLICO."""
 import functools
 import json
+import os
 import re
 import secrets
 from pathlib import Path
 from urllib.parse import urlencode
 
 from starlette.applications import Starlette
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -15,7 +17,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from . import acceso, bd, conexiones, config, datos, sincro, subida, unir
+from . import acceso, bd, conexiones, config, datos, privacidad, sincro, subida, unir
 from .fuentes import SinPermiso, strava
 from .fuentes.archivos import NoSirve
 
@@ -181,7 +183,11 @@ def salir(r, _):
 
 
 def _otra_vez(r, d):
-    """Lo delicado pide la contraseña aunque haya sesión."""
+    """Lo delicado pide la contraseña aunque haya sesión. Quien solo entra con GitHub no tiene: vale haber entrado hace poco."""
+    if not bd.leer("clave"):
+        if not acceso.reciente(r.scope["sesion"]):
+            raise Fallo(403, "Por seguridad, sal, vuelve a entrar con GitHub y repítelo antes de 10 minutos.")
+        return
     if not acceso.anotar_intento(_ip(r), "dentro"):
         raise Fallo(429, "Demasiados intentos. Espera 15 minutos.")
     if not acceso.clave_bien(str(d.get("clave", ""))):
@@ -212,15 +218,35 @@ def cerrar_otras(r, _):
 
 # --- conectar fuentes ---------------------------------------------------------------
 def conectar(r, d):
-    v = d.get("valores")
+    v, aviso = d.get("valores"), None
     try:
         if v is None:
-            conexiones.quitar(d.get("fuente"))
+            aviso = conexiones.quitar(d.get("fuente"))
         else:
             conexiones.guardar(d.get("fuente"), v if isinstance(v, dict) else {})
     except conexiones.NoVale as e:
         raise Fallo(400, str(e)) from None
     sincro.pedir_ya()
+    return {"bien": True, "aviso": aviso}
+
+
+# --- mis datos ------------------------------------------------------------------------
+def mis_datos(r, _):
+    ruta = privacidad.exportar()
+    return FileResponse(ruta, media_type="application/zip", filename="folgo-mis-datos.zip", background=BackgroundTask(os.unlink, ruta))
+
+
+def borrar(r, d):
+    _otra_vez(r, d)
+    if subida.estado()["fase"] == "leyendo":
+        raise Fallo(409, "Hay una importación en marcha. Espera a que acabe.")
+    with sincro.parada() as quieta:
+        if not quieta:
+            raise Fallo(409, "Está sincronizando. Prueba en un minuto.")
+        try:
+            return {"bien": True, "aviso": privacidad.borrar(d.get("que"))}
+        except privacidad.NoSePuede as e:
+            raise Fallo(400, str(e)) from None
 
 
 # --- Strava -----------------------------------------------------------------------
@@ -385,6 +411,8 @@ def crear():
     bd.preparar()
     conexiones.aplicar()
     subida.limpiar()
+    privacidad.limpiar()
+    acceso.limpiar()
     R = lambda ruta, f, metodo="GET": Route(ruta, api(f), methods=[metodo])
     return Starlette(routes=[
         *(Route(p, estatico) for p in ESTATICOS),
@@ -392,6 +420,7 @@ def crear():
         R("/acceso/github/vuelta", github_vuelta), R("/salir", salir, "POST"),
         R("/strava/conectar", strava_ida), R("/strava/vuelta", strava_vuelta),
         R("/api/datos", todo), R("/api/rutas", rutas), R("/api/actividad/{id}", detalle), R("/api/ocultas", ocultas),
+        R("/api/mis-datos", mis_datos), R("/api/borrar", borrar, "POST"),
         R("/api/correccion", corregir, "POST"), R("/api/ajustes", ajustar, "POST"),
         R("/api/importar", importar_estado), R("/api/importar/nueva", importar_nueva, "POST"),
         Route("/api/importar/trozo", importar_trozo, methods=["POST"]), R("/api/importar/empezar", importar_empezar, "POST"),

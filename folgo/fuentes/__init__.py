@@ -31,7 +31,8 @@ def pedir(url, parametros=None, cabeceras=None, datos=None):
                                              **(cabeceras or {})})
     try:
         with _abridor.open(r, timeout=45) as h:
-            return json.loads(h.read()), h.headers
+            t = h.read()
+            return json.loads(t) if t.strip() else None, h.headers
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise SinPermiso(f"{e.code}") from None

@@ -1,5 +1,17 @@
 # Cambios
 
+## 1.2.0 (23/12/2026)
+
+- En el teléfono: menú inferior de seis secciones, barras y textos más grandes, botones más cómodos y mejor uso en horizontal.
+- Privacidad: descargar todos tus datos, borrar una fuente o todo, y apagar el fondo de los mapas.
+- [Página de privacidad y cookies](https://odegaard12.github.io/folgo/privacidad.html).
+- Desconectar Strava retira también el permiso en Strava.
+- Sueño y pasos por semanas o meses cuando los días no caben en la pantalla.
+- Al volver a conectar una fuente se descarga otra vez el historial entero.
+- Gráficas con meses a saltos iguales y la distancia en el eje. Al ordenar, lo que no tiene dato va al final.
+- Si se pierde la conexión o caduca la entrada, la página lo dice y ofrece volver a cargar.
+- Sincronizar y borrar ya no pueden pisarse.
+
 ## 1.1.1 (22/12/2026)
 
 - Documentación ordenada: README más corto y guías aparte.

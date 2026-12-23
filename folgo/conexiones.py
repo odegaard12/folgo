@@ -2,10 +2,11 @@
 import re
 
 from . import bd, config
-from .fuentes import Limite, SinPermiso, hevy, intervals
+from .fuentes import Limite, SinPermiso, hevy, intervals, strava
 
 CAMPOS = {"strava": {"id": "STRAVA_ID", "secreto": "STRAVA_SECRETO"},
           "intervals": {"clave": "INTERVALS_CLAVE"}, "hevy": {"clave": "HEVY_CLAVE"}}
+NOMBRE = {"strava": "Strava", "intervals": "intervals.icu", "hevy": "Hevy"}
 DEL_SERVIDOR = {f for f, cs in CAMPOS.items() if any(getattr(config, a) for a in cs.values())}
 
 
@@ -54,10 +55,23 @@ def guardar(fuente, valores):
 
 
 def quitar(fuente):
-    """Deja de pedir datos. Lo ya guardado se queda."""
+    """Deja de pedir datos. Lo ya guardado se queda. Devuelve un aviso si en Strava hay que quitar el permiso a mano."""
     if fuente not in CAMPOS or fuente in DEL_SERVIDOR:
         raise NoVale("Esa fuente se configura en el fichero .env del servidor.")
+    aviso = None
+    if fuente == "strava" and bd.leer("strava_refresco"):
+        try:
+            strava.revocar()
+        except (SinPermiso, Limite, RuntimeError, OSError, ValueError):
+            aviso = "Strava no ha contestado. Quita el permiso en strava.com/settings/apps."
     bd.guardar("claves", {k: v for k, v in bd.leer("claves", {}).items() if k != fuente})
     if fuente == "strava":
         bd.guardar("strava_refresco", None)
+    olvidar_estado(fuente)
     aplicar()
+    return aviso
+
+
+def olvidar_estado(fuente):
+    """Sin esto diría «Al día» estando desconectada, y al volver a conectarla no bajaría el historial entero."""
+    bd.guardar("estado", {k: v for k, v in bd.leer("estado", {}).items() if k != fuente})
