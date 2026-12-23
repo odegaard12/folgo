@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.3.0 (23/12/2026)
+
+- [Folgo en tu navegador](https://odegaard12.github.io/folgo/app/): se usa sin instalar nada y sin cuenta, y tus datos no salen de tu aparato. Con copia de seguridad para guardarla o llevarla a otro sitio.
+- Datos, en cuatro apartados: Fuentes, Revisar, Objetivos y Privacidad.
+- En las tablas que descargas, un nombre que empiece por «=» ya no se convierte en fórmula.
+- Un doble toque ya no amplía la página; pellizcar sigue funcionando.
+- La página respeta la muesca del iPhone y aprovecha mejor las pantallas grandes.
+
 ## 1.2.0 (23/12/2026)
 
 - En el teléfono: menú inferior de seis secciones, barras y textos más grandes, botones más cómodos y mejor uso en horizontal.

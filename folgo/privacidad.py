@@ -42,12 +42,17 @@ def exportar():
                 with z.open(nombre + ".csv", "w") as crudo, io.TextIOWrapper(crudo, "utf-8-sig", newline="") as t:
                     w = csv.writer(t)
                     w.writerow(d[0] for d in filas.description)
-                    w.writerows(map(tuple, filas))
+                    w.writerows([_celda(v) for v in f] for f in filas)
             z.writestr("ajustes.json", json.dumps({k: bd.leer(k) for k in AJUSTES}, ensure_ascii=False, indent=1))
     except BaseException:
         os.unlink(ruta)
         raise
     return ruta
+
+
+def _celda(v):
+    """Un entreno que se llame «=...» no puede acabar siendo una fórmula al abrir la tabla."""
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
 def limpiar():

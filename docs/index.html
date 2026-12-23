@@ -3,21 +3,28 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folgo: todo tu deporte en un sitio tuyo</title>
-<meta name="description" content="Panel deportivo personal y autoalojado. Junta Strava, intervals.icu y Hevy, une los entrenos repetidos y se queda en tu servidor. Gratis y de código abierto.">
-<meta property="og:title" content="Folgo"><meta property="og:description" content="Todo tu deporte en un sitio tuyo. Gratis, autoalojado y de código abierto."><meta property="og:type" content="website"><meta property="og:image" content="https://odegaard12.github.io/folgo/compartir.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta property="og:url" content="https://odegaard12.github.io/folgo/">
+<meta name="description" content="Tus entrenos, tu sueño y tu gimnasio en un panel personal. Sin cuenta: tus datos no salen de tu aparato. Gratis y de código abierto.">
+<meta property="og:title" content="Folgo"><meta property="og:description" content="Todo tu deporte en un sitio tuyo. Sin cuenta, gratis y de código abierto."><meta property="og:type" content="website"><meta property="og:image" content="https://odegaard12.github.io/folgo/compartir.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta property="og:url" content="https://odegaard12.github.io/folgo/">
 <meta name="theme-color" content="#101214"><link rel="canonical" href="https://odegaard12.github.io/folgo/">
 <link rel="icon" href="demo/icono.svg"><link rel="stylesheet" href="pagina.css"><script type="module" src="pagina.js"></script>
 </head>
 <body>
 <a class="salto" href="#contenido">Ir al contenido</a>
-<header><a class="marca" href="./">folgo</a><nav aria-label="Secciones"><a href="#dentro">Por dentro</a><a href="#instalar">Instalar</a><a href="#dudas">Dudas</a><a href="https://github.com/odegaard12/folgo">GitHub</a></nav></header>
+<header><a class="marca" href="./">folgo</a><nav aria-label="Secciones"><a href="#empezar">Empezar</a><a href="#dentro">Por dentro</a><a href="#formas">En tu servidor</a><a href="#dudas">Dudas</a><a href="https://github.com/odegaard12/folgo">GitHub</a></nav></header>
 <main id="contenido">
 
 <section class="portada">
 <div class="dice"><h1>Todo tu deporte, <br>en un sitio tuyo</h1>
-<p>Folgo junta Strava, intervals.icu y Hevy en un panel personal que vive en tu servidor. Gratis y de código abierto.</p>
-<p class="acciones"><a class="boton" href="demo/">Abrir la demostración</a><a href="#instalar">Cómo se instala</a></p></div>
+<p>Folgo junta tus entrenos, tu sueño y tu gimnasio en un panel personal. Se abre aquí mismo, sin cuenta, y tus datos no salen de tu aparato. Gratis y de código abierto.</p>
+<p class="acciones"><a class="boton" href="app/">Usarlo ahora</a><a href="demo/">Ver la demostración</a></p></div>
 <div class="ano" id="ano"><img src="hoy.webp" width="1920" height="1290" alt="Portada de Folgo con un año entero de entrenos dibujado como un círculo"></div>
+</section>
+
+<section class="pasos" id="empezar">
+<h2>Tres pasos y listo</h2>
+<ol><li><b>Ábrelo.</b> Sin cuenta ni instalar nada. En un iPhone, añádelo antes a la pantalla de inicio y ábrelo desde ahí.</li>
+<li><b>Trae tus entrenos.</b> Con tu clave de intervals.icu o Hevy, o soltando el zip de tu reloj o de Strava.</li>
+<li><b>Guarda una copia.</b> Tus datos solo están en tu aparato. Un botón, en Datos, te los da en un fichero.</li></ol>
 </section>
 
 <section class="dentro" id="dentro">
@@ -40,8 +47,33 @@
 
 <section class="tuyo" id="privacidad">
 <h2>Nadie más mira</h2>
-<ul><li><b>No hay cuenta que crear.</b> Un solo dueño, una contraseña y, si quieres, segundo factor o entrada con GitHub.</li><li><b>No hay estadísticas ni código de terceros.</b> Lo único de fuera es el dibujo del mapa, que viene de OpenStreetMap.</li><li><b>Solo lee.</b> No cambia nada en Strava, intervals.icu ni Hevy.</li><li><b>Un fichero.</b> Todo está en una base SQLite. La copias, te la llevas o la borras.</li></ul>
+<ul><li><b>No hay cuenta que crear.</b> Aquí, tus datos se quedan en tu navegador y no nos llegan. En tu servidor, una contraseña y, si quieres, segundo factor o entrada con GitHub.</li><li><b>No hay estadísticas ni código de terceros.</b> Lo único de fuera es el dibujo del mapa, que viene de OpenStreetMap.</li><li><b>Solo lee.</b> No cambia nada en Strava, intervals.icu ni Hevy.</li><li><b>Un fichero.</b> Todo está en una base SQLite. La copias, te la llevas o la borras.</li></ul>
 <p class="mas"><a href="privacidad.html">Todo lo que guarda y lo que sale</a></p>
+</section>
+
+<section class="fuentes" id="fuentes">
+<h2>Qué trae cada sitio</h2>
+<table><thead><tr><th>Fuente</th><th>Cómo llega</th><th>Qué trae</th></tr></thead><tbody>
+<tr><td>Strava</td><td>Su zip; sola en tu servidor</td><td>Entrenos, rutas, pulso, mejores marcas</td></tr>
+<tr><td>intervals.icu</td><td>Con tu clave</td><td>Entrenos de tu reloj, sueño, HRV, reposo, pasos, peso, carga</td></tr>
+<tr><td>Hevy</td><td>Con tu clave (Hevy Pro)</td><td>Ejercicios, series, kilos y repeticiones</td></tr>
+<tr><td>Garmin</td><td>Su zip</td><td>Entrenos con ruta y pulso, sueño, pasos</td></tr>
+<tr><td>Xiaomi</td><td>Su zip</td><td>Entrenos sin ruta, sueño, pasos, peso</td></tr>
+<tr><td>Huawei</td><td>Su zip, en pruebas</td><td>Entrenos con ruta y pulso. Sueño, todavía no</td></tr>
+<tr><td>Amazfit</td><td>Su zip, en pruebas</td><td>Entrenos sin ruta, sueño, pasos</td></tr>
+<tr><td>FIT, TCX, GPX</td><td>Los sueltas en la web</td><td>El entreno entero</td></tr></tbody></table>
+</section>
+
+<section class="formas" id="formas">
+<h2>O en tu propio servidor</h2>
+<table><thead><tr><td></td><th scope="col">En tu navegador</th><th scope="col">En tu servidor</th></tr></thead><tbody>
+<tr><th scope="row">Para empezar</th><td><a href="app/">Lo abres</a></td><td><a href="#instalar">Tres órdenes</a> y Docker</td></tr>
+<tr><th scope="row">Dónde están tus datos</th><td>Solo en ese navegador</td><td>Solo en tu servidor</td></tr>
+<tr><th scope="row">intervals.icu y Hevy</th><td>Al abrirlo</td><td>Solos, cada 15 minutos</td></tr>
+<tr><th scope="row">Strava</th><td>Con su zip</td><td>Solo, cada 15 minutos</td></tr>
+<tr><th scope="row">Zip del reloj, FIT, TCX, GPX</th><td>Sí</td><td>Sí</td></tr>
+<tr><th scope="row">Móvil y ordenador a la vez</th><td>No, cada uno lleva lo suyo</td><td>Sí</td></tr>
+<tr><th scope="row">Copia de seguridad</th><td>La guardas tú con un botón</td><td>Una orden</td></tr></tbody></table>
 </section>
 
 <section class="instalar" id="instalar">
@@ -55,33 +87,20 @@ docker compose logs folgo</code></pre>
 <img src="empezar.webp" width="780" height="1688" loading="lazy" alt="Primera pantalla de Folgo en el móvil, con los botones para conectar Strava, intervals.icu y Hevy">
 </section>
 
-<section class="fuentes" id="fuentes">
-<h2>Qué trae cada sitio</h2>
-<table><thead><tr><th>Fuente</th><th>Cómo llega</th><th>Qué trae</th></tr></thead><tbody>
-<tr><td>Strava (de pago)</td><td>Sola, cada 15 minutos</td><td>Entrenos, rutas, pulso, mejores marcas</td></tr>
-<tr><td>intervals.icu</td><td>Sola, cada 15 minutos</td><td>Entrenos de tu reloj, sueño, HRV, reposo, pasos, peso, carga</td></tr>
-<tr><td>Hevy (de pago)</td><td>Sola, cada 15 minutos</td><td>Ejercicios, series, kilos y repeticiones</td></tr>
-<tr><td>Garmin</td><td>Su zip</td><td>Entrenos con ruta y pulso, sueño, pasos</td></tr>
-<tr><td>Xiaomi</td><td>Su zip</td><td>Entrenos sin ruta, sueño, pasos, peso</td></tr>
-<tr><td>Huawei</td><td>Su zip, en pruebas</td><td>Entrenos con ruta y pulso. Sueño, todavía no</td></tr>
-<tr><td>Amazfit</td><td>Su zip, en pruebas</td><td>Entrenos sin ruta, sueño, pasos</td></tr>
-<tr><td>FIT, TCX, GPX</td><td>Los sueltas en la web</td><td>El entreno entero</td></tr></tbody></table>
-</section>
-
 <section class="dudas" id="dudas">
 <h2>Dudas normales</h2>
 <div>
 <details open><summary>¿Cuánto cuesta?</summary><p>Nada. Es software libre con licencia MIT. Otra cosa son los servicios: intervals.icu es gratis, pero Strava y Hevy solo dejan conectar aplicaciones propias a quien paga su suscripción.</p></details>
 <details><summary>¿Y si no pago Strava?</summary><p>Conecta tu reloj a intervals.icu, que es gratis, y Folgo lo lee de ahí. O sube de vez en cuando el zip que descargas de tu marca, también el de Strava.</p></details>
-<details><summary>¿Hay que saber programar?</summary><p>No, pero sí tener un equipo encendido con Docker: un mini PC, un NAS o una Raspberry Pi.</p></details>
-<details><summary>¿Se puede poner en el móvil?</summary><p>Sí. Se instala desde el navegador como una aplicación y, sin conexión, enseña lo último que cargó.</p></details>
-<details><summary>¿Lo pueden usar varias personas?</summary><p>Cada instalación es de una persona. Para dos, se ponen dos.</p></details>
-<details><summary>¿Tarda mucho en traer mi historial?</summary><p>Las actividades llegan en minutos. Las calorías y las mejores marcas, en horas, porque Strava limita las lecturas por día.</p></details>
+<details><summary>¿Hay que saber programar?</summary><p>No. En el navegador no hay nada que instalar. Para tenerlo en tu servidor hace falta un equipo encendido con Docker: un mini PC, un NAS o una Raspberry Pi.</p></details>
+<details><summary>¿Se puede poner en el móvil?</summary><p>Sí. Se instala desde el navegador como una aplicación y se abre también sin conexión. En un iPhone, añádelo a la pantalla de inicio antes de traer tus datos: Safari borra lo que guarda una web si pasas una semana sin abrirla.</p></details>
+<details><summary>¿Lo pueden usar varias personas?</summary><p>En el navegador, cada persona lleva lo suyo en su aparato y nadie ve lo de los demás. En un servidor, cada instalación es de una persona.</p></details>
+<details><summary>¿Tarda mucho en traer mi historial?</summary><p>Con intervals.icu, Hevy o un zip, minutos. Si conectas Strava en tu servidor, las calorías y las mejores marcas tardan horas, porque limita las lecturas por día.</p></details>
 <details><summary>¿En qué idioma está?</summary><p>En español. El nombre es gallego: folgo es aliento.</p></details>
 </div>
 </section>
 
-<a class="pruebalo" href="demo/"><span>La demostración va con un año inventado. No pide nada.</span><b>Pruébalo</b></a>
+<a class="pruebalo" href="app/"><span>Sin cuenta y sin instalar nada. Tus datos no salen de tu navegador.</span><b>Empieza</b></a>
 </main>
 <footer><p>Folgo, licencia MIT</p><p><a href="privacidad.html">Privacidad y cookies</a></p><p><a href="https://github.com/odegaard12/folgo">Código en GitHub</a></p><p><a href="https://github.com/odegaard12/folgo/issues">Contar un fallo</a></p><p>Mapas de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p></footer>
 </body>

@@ -4,9 +4,9 @@
 
 **Todo tu deporte en un sitio tuyo**
 
-Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal que vive en tu servidor.
+Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal, en tu navegador o en tu servidor.
 
-[**Probar la demostración**](https://odegaard12.github.io/folgo/demo/) · [Ver la página](https://odegaard12.github.io/folgo/) · [Instalarlo](#instalarlo)
+[**Usarlo ahora**](https://odegaard12.github.io/folgo/app/) · [Ver la demostración](https://odegaard12.github.io/folgo/demo/) · [Instalarlo](#instalarlo)
 
 [![Pruebas](https://github.com/odegaard12/folgo/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/odegaard12/folgo/actions/workflows/pruebas.yml) [![Versión](https://img.shields.io/github/v/release/odegaard12/folgo?label=versi%C3%B3n&color=00b894)](https://github.com/odegaard12/folgo/releases) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-338ced)](LICENSE)
 
@@ -32,6 +32,12 @@ Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal que 
 <div align="center"><img src="docs/lamina-1.webp" width="23%" alt="Lámina con el año en un círculo"> <img src="docs/lamina-2.webp" width="23%" alt="Lámina con las horas por deporte"> <img src="docs/lamina-3.webp" width="23%" alt="Lámina con las horas por mes"> <img src="docs/lamina-4.webp" width="23%" alt="Lámina con la forma de las rutas"></div>
 
 Todas las capturas son de la demostración, con datos inventados.
+
+## Usarlo sin instalar nada
+
+Abre [Folgo en tu navegador](https://odegaard12.github.io/folgo/app/), conecta intervals.icu o Hevy, o suelta el zip de tu reloj. No hay cuenta: el programa entero corre en tu aparato y tus datos no salen de él.
+
+A cambio, cada navegador lleva lo suyo, Strava entra con su zip y la copia de seguridad la guardas tú con un botón. En un iPhone, añádelo a la pantalla de inicio antes de traer nada.
 
 ## Instalarlo
 

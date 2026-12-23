@@ -14,6 +14,12 @@
 - La IP de cada intento de entrar se borra sola, normalmente en media hora.
 - El modo sin conexión guarda la última vista en el móvil. Al salir de la sesión se borra.
 
+## En el navegador
+
+- El programa corre en la pestaña y no hay servidor que reciba nada. Python y sus piezas se sirven desde la misma página, con la huella comprobada al publicar.
+- Las claves van directas a intervals.icu y Hevy por https.
+- Al recuperar una copia solo pasan sus datos a una base nueva, que se prueba antes de cambiarla. Si está mal, no se toca nada.
+
 ## Qué no cubre
 
-Folgo no cifra la base de datos. Quien pueda leer el disco de tu servidor puede leer tus datos y las claves conectadas.
+Folgo no cifra la base de datos. Quien pueda leer el disco de tu servidor puede leer tus datos y las claves conectadas. En el navegador, lo mismo quien use tu sesión de ese aparato.

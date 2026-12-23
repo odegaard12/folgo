@@ -63,7 +63,7 @@ def empezar(i, clave):
             raise archivos.NoSirve("La subida se ha cortado. Empieza de nuevo.")
         _estado.clear()
         _estado.update(fase="leyendo", leidos=0)
-    threading.Thread(target=_leer, args=(_actual["nombre"], clave), daemon=True, name="importar").start()
+    threading.Thread(target=leer, args=(_actual["nombre"], clave), daemon=True, name="importar").start()
 
 
 def cancelar():
@@ -74,10 +74,14 @@ def cancelar():
             limpiar()
 
 
-def _leer(nombre, clave):
+def leer(nombre, clave, ruta=None, avisa=lambda leidos: None):
+    def cuenta(r):
+        _estado.update(leidos=r["leidos"])
+        avisa(r["leidos"])
+
     fin = {}
     try:
-        r = archivos.importar(_fichero(), nombre, clave, avisa=lambda r: _estado.update(leidos=r["leidos"]))
+        r = archivos.importar(ruta or _fichero(), nombre, clave, avisa=cuenta)
         antes = len(bd.leer("sueltas", []))
         r["total"] = unir.recalcular()[1]
         r["fuera"] = max(0, len(bd.leer("sueltas", [])) - antes)

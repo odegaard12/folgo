@@ -136,12 +136,26 @@ SIN_SERVIDOR = """globalThis.FOLGO_HOY = '%s';
 """
 
 
+def pagina(d, marca, guion):
+    """El panel como página estática: rutas relativas y un guion que hace de servidor."""
+    shutil.copytree(Path(__file__).parent / "web", d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("acceso.*", "sw.js", "*.webmanifest"))
+    h = (d / "index.html").read_text("utf-8")
+    manifiesto = '<link rel="manifest" href="folgo.webmanifest">' if marca == "navegador" else ""
+    for a, b in (('<html lang="es">', f'<html lang="es" data-{marca}>'), ('<link rel="preload" href="/api/datos" as="fetch" crossorigin>', ""),
+                 ('<link rel="manifest" href="/manifiesto.webmanifest" crossorigin="use-credentials">', manifiesto),
+                 ('<script src="/js/tema.js">', f'<script src="{guion}"></script><script src="/js/tema.js">'),
+                 ('"/', '"')):
+        assert a in h, a
+        h = h.replace(a, b)
+    (d / "index.html").write_text(h, "utf-8")
+
+
 def web(ruta):
     """La demostración como página estática, para publicarla sin servidor."""
     from . import datos
     preparar()
-    d, base = Path(ruta), Path(__file__).parent / "web"
-    shutil.copytree(base, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("acceso.*", "sw.js", "*.webmanifest"))
+    d = Path(ruta)
+    pagina(d, "demo", "demo.js")
     (d / "api").mkdir(exist_ok=True)
     escribe = lambda n, x: (d / "api" / f"{n}.json").write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), "utf-8")
     t = datos.todo()
@@ -149,11 +163,3 @@ def web(ruta):
     escribe("rutas", datos.rutas())
     escribe("fichas", {a["id"]: datos.detalle(a["id"]) for a in t["acts"]})
     (d / "demo.js").write_text(SIN_SERVIDOR % datetime.now().isoformat(timespec="seconds"), "utf-8")
-    h = (d / "index.html").read_text("utf-8")
-    for a, b in (('<html lang="es">', '<html lang="es" data-demo>'), ('<link rel="preload" href="/api/datos" as="fetch" crossorigin>', ""),
-                 ('<link rel="manifest" href="/manifiesto.webmanifest" crossorigin="use-credentials">', ""),
-                 ('<script src="/js/tema.js">', '<script src="demo.js"></script><script src="/js/tema.js">'),
-                 ('"/', '"')):
-        assert a in h, a
-        h = h.replace(a, b)
-    (d / "index.html").write_text(h, "utf-8")

@@ -1,4 +1,4 @@
-import { $, $$, api, h, pon, avisar, globo } from './util.js';
+import { $, $$, api, h, pon, avisar, globo, quieto } from './util.js';
 import * as P from './paginas.js';
 import { olvidar } from './graficas.js';
 import { abrir, cambios } from './ficha.js';
@@ -13,8 +13,9 @@ async function pinta(queda) {
   $$('#nav a, #irdatos').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
   if (!P.D.acts.length && p !== 'datos') { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
-  try { await PAG[p][1](m, p === 'tendencias' ? ir : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
-  scrollTo(0, queda === true ? y : 0); if (id) abrir(id);
+  setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);
+  try { await PAG[p][1](m, p === 'tendencias' ? ir : p === 'datos' ? id : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
+  scrollTo(0, queda === true ? y : 0); if (id && p !== 'datos') abrir(id);
 }
 async function recarga() { P.usar(await api('/api/datos')); P.olvidaRutas(); await pinta(true) }
 cambios(recarga);
@@ -29,10 +30,13 @@ const recargar = el => { const b = document.createElement('button'); b.className
 const tema = () => { $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? 'Oscuro' : 'Claro'; $$('meta[name=theme-color]').forEach(e => { e.content = document.documentElement.dataset.tema === 'claro' ? '#fbfbfa' : '#101214' }) }; tema();
 $('#tema').onclick = () => { const t = document.documentElement.dataset.tema === 'claro' ? 'oscuro' : 'claro'; document.documentElement.dataset.tema = t; localStorage.setItem('tema', t); tema(); pinta(true) };
 const sinRed = $('#red').textContent, red = () => { $('#red').textContent = sinRed; $('#red').hidden = navigator.onLine }; addEventListener('online', red); addEventListener('offline', red); red();
-if (!('demo' in document.documentElement.dataset)) navigator.serviceWorker?.register('/sw.js').catch(() => { });
+if (!['demo', 'navegador'].some(k => k in document.documentElement.dataset)) navigator.serviceWorker?.register('/sw.js').catch(() => { });
 $('#salir').onclick = async () => { await api('/salir', {}); await globalThis.caches?.delete('folgo'); location.href = '/acceso' };
+// tocar la sección en la que ya estás sube arriba, como en cualquier aplicación
+$('#cabecera').addEventListener('click', e => { if (e.target.closest('a')?.hash === location.hash) scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) });
 document.addEventListener('click', e => { const a = e.target.closest('[data-abre]') || (!e.target.closest('button,a') && e.target.closest('tr[data-id]')); if (a) abrir(a.dataset.abre || a.dataset.id) });
-addEventListener('hashchange', e => { const q = u => (new URL(u).hash.slice(1) || 'hoy').split('/')[0]; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL)) pinta() });
+addEventListener('hashchange', e => { const q = u => { const t = new URL(u).hash.slice(1) || 'hoy'; return t.startsWith('datos') ? t : t.split('/')[0] }; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL).split('/')[0]) pinta() });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - cargado > 9e5) { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); red(); if (!$('#ficha').open && actual !== 'datos') pinta(true) }).catch(() => { if (!navigator.onLine) return; cargado = 0; $('#red').textContent = 'No se ha podido actualizar: ves datos de antes.'; $('#red').hidden = false; recargar($('#red')) }) } });
+addEventListener('folgo-datos', () => { if (!$('dialog[open]') && actual !== 'datos') recarga() });
 let cargado = Date.now();
 try { P.usar(await api('/api/datos')); if (P.D.demo) $('#cabecera').insertAdjacentHTML('beforebegin', '<p class="demo">Demostración: todos los datos son inventados</p>'); await pinta() } catch (e) { avisar(e.message); pon('#contenido', h`<p class="cargando">No se han podido cargar los datos. ${e.message}</p>`); recargar($('.cargando')) }

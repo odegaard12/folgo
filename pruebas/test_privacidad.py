@@ -57,6 +57,10 @@ class MisDatos(unittest.TestCase):
         self.assertNotIn(bd.leer("clave")["resumen"].encode(), junto)
         self.assertEqual(list(config.DATOS.glob("salida-*")), [], "el zip no se queda en el servidor")
 
+    def test_un_nombre_no_se_vuelve_formula(self):
+        self.assertEqual([privacidad._celda(v) for v in ("=HYPERLINK(1)", "@x", "Carrera", -3, None)],
+                         ["'=HYPERLINK(1)", "'@x", "Carrera", -3, None])
+
     def test_borrar_pide_la_clave(self):
         self.assertEqual(self.borrar("todo", "otra-cosa").status_code, 403)
         self.assertEqual(self.borrar("sesion").status_code, 400)

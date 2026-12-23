@@ -1,4 +1,4 @@
 starlette==1.7.0
 uvicorn==0.54.0
-tzdata>=2026.1
-pyzipper>=0.4,<1
+tzdata==2026.3
+pyzipper==0.4.0

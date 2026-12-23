@@ -1,4 +1,5 @@
-"""Órdenes: servir, contrasena, quitar-codigo, copia, sincronizar, importar RUTA, importar-dreeve RUTA, demo, demo-web RUTA."""
+"""Órdenes: servir, contrasena, quitar-codigo, copia, sincronizar, importar RUTA, importar-dreeve RUTA, demo, demo-web RUTA,
+navegador-web RUTA [PIEZAS]."""
 import getpass
 import logging
 import os
@@ -36,6 +37,9 @@ def main():
     if orden == "demo-web" and len(sys.argv) == 3:
         from . import demo
         return demo.web(sys.argv[2])
+    if orden == "navegador-web" and len(sys.argv) in (3, 4):
+        from . import navegador
+        return navegador.web(*sys.argv[2:])
     from . import acceso, bd, conexiones
     bd.preparar()
     conexiones.aplicar()
