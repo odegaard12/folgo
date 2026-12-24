@@ -3,6 +3,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 from .. import __version__
 
@@ -39,6 +40,14 @@ def pedir(url, parametros=None, cabeceras=None, datos=None):
         if e.code == 429:
             raise Limite("429") from None
         raise RuntimeError(f"HTTP {e.code}") from None
+
+
+def utc(texto):
+    """«2026-12-24T10:00:00Z» en segundos. None si no viene o no se entiende."""
+    try:
+        return int(datetime.fromisoformat(texto).timestamp())
+    except (TypeError, ValueError):
+        return None
 
 
 def reducir(s, tope=1200):

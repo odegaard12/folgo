@@ -3,6 +3,7 @@ import gzip
 import io
 import json
 import os
+import sqlite3
 import struct
 import tempfile
 import time
@@ -135,6 +136,48 @@ class Archivos(unittest.TestCase):
         self.assertEqual((r["actividades"], r["errores"]), (1, 0))
         self.assertEqual(self.filas()[0]["nombre"], "Trail inventado")
 
+    def test_strava_vuelto_a_comprimir_y_entrenos_sin_fichero(self):
+        fila = lambda i, fecha, nombre, tipo, fichero="", seg=3000, m=5000: \
+            [i, fecha, nombre, tipo, "", seg, 5, "", "", "", "", "", fichero, "", "", seg, seg - 100, m]
+        r = self.importa("e.zip", hacer_zip({
+            "export/activities.csv": tabla([f"c{i}" for i in range(18)],
+                fila(1, "1 ene 2026, 10:00:00", "Pádel con amigos", "Tenis", "activities/1.fit"),
+                fila(2, "16 sept 2025, 18:15:00", "Cinta a mano", "Carrera"),
+                fila(3, "Dec 16, 2025, 6:15:00 PM", "Pesas", "Weight Training", m=0),
+                fila(4, "en otro idioma", "Perdida", "Carrera")),
+            "export/activities/1.fit": hacer_fit()}))
+        self.assertEqual((r["nuevas"], r["errores"]), (3, 1), "la que no se entiende se cuenta, no se inventa")
+        self.assertEqual([(x["inicio"], x["nombre"], x["deporte"], x["seg"], x["km"]) for x in self.filas()][:2],
+                         [("2025-09-16T20:15:00", "Cinta a mano", "Run", 2900, 5), ("2025-12-16T19:15:00", "Pesas", "WeightTraining", 2900, None)])
+        self.assertEqual((self.filas()[2]["nombre"], self.filas()[2]["deporte"]), ("Pádel con amigos", "Tennis"))
+
+    def test_el_temblor_del_altimetro_no_es_subida(self):
+        rampa = [100 + i / 4 + (i * 7 % 3 - 1) for i in range(1200)] + [400 - i / 4 + (i * 7 % 3 - 1) for i in range(1200)]
+        self.assertAlmostEqual(archivos._subida(rampa), 300, delta=4)
+        self.assertIsNone(archivos._subida([50, 51, 50, 49, 51] * 100))
+        self.assertIsNone(archivos._subida([]))
+
+    def test_un_zip_roto_dentro_no_para_lo_demas(self):
+        r = self.importa("g.zip", hacer_zip({"roto.zip": b"PK\3\4 esto no es un zip", "a.fit": hacer_fit()}))
+        self.assertEqual((r["nuevas"], r["errores"]), (1, 1))
+
+    def test_otro_fichero_del_mismo_entreno_no_empeora_lo_que_hay(self):
+        self.importa("a.fit", hacer_fit())
+        antes = self.filas()[0]["deporte"]
+        f = {**self.filas()[0], "deporte": "Workout"}
+        imp = archivos.Importacion()
+        imp._acts([(f, {"time": [0, 1], "altitude": [1, 2]})])
+        imp.guarda()
+        self.assertEqual(self.filas()[0]["deporte"], antes)
+        with bd.abrir() as c:
+            self.assertIn("heartrate", c.execute("SELECT series FROM detalle").fetchone()[0])
+
+    def test_un_xml_enorme_dice_que_hacer(self):
+        with mock.patch.object(archivos, "MAX_XML", 100):
+            with self.assertRaisesRegex(archivos.NoSirve, "FIT"):
+                self.importa("a.gpx", GPX)
+            self.assertEqual(self.importa("a.zip", hacer_zip({"a.gpx": GPX, "a.fit": hacer_fit()}))["errores"], 1)
+
     def test_xiaomi_con_clave(self):
         entreno = {"start_time": T0, "end_time": T0 + 3700, "duration": 3600, "distance": 10000, "calories": 500,
                    "avg_hrm": 140, "max_hrm": 160, "timezone": 4}
@@ -152,6 +195,25 @@ class Archivos(unittest.TestCase):
         self.assertEqual((f["inicio"], f["deporte"], f["km"], f["pulso"]), ("2026-01-01T11:00:00", "Run", 10, 140))
         d = self.dia("2026-01-01")
         self.assertEqual((d["sueno"], d["rem"], d["pasos"]), (390 * 60, 5400, 9000))
+
+    def test_una_fila_rara_no_tira_las_demas(self):
+        bueno = lambda i: json.dumps({"start_time": T0 + i * 86400, "duration": 3600, "distance": 10000, "timezone": 4})
+        r = self.importa("hlth_center_sport_record.csv", tabla(["Uid", "Key", "Time", "Value"], *[[1, "outdoor_running", T0, bueno(i)] for i in range(3)], [1, "x", T0, ""]))
+        self.assertEqual((r["actividades"], r["errores"]), (3, 1))
+        h = lambda i, resumen: {"startTime": (T0 + i * 86400) * 1000, "sportType": 4, "totalTime": 3600000, "totalDistance": 10000, "summaryData": resumen}
+        r = self.importa("b.zip", hacer_zip({"Motion path detail data & description/motion path detail data.json": json.dumps([h(5, "{}"), h(6, ""), h(7, "{}")])}))
+        self.assertEqual((r["actividades"], r["errores"]), (2, 1))
+
+    def test_sin_sitio_en_el_disco_se_dice_y_se_puede_repetir(self):
+        lleno = mock.patch.object(bd, "guardar_origen", side_effect=sqlite3.OperationalError("disk is full"))
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            f.write(hacer_fit())
+        try:
+            with lleno, mock.patch.object(unir, "recalcular", side_effect=sqlite3.OperationalError("disk is full")):
+                subida.leer("a.fit", None, f.name)
+            self.assertEqual(subida.estado()["fase"], "error")
+        finally:
+            os.unlink(f.name)
 
     def test_huawei(self):
         track = "\n".join(f"tp=lbs;k={i};lat={40 + i * .0003};lon=-3.0;alt=0.0;t={T0 + i * 10}.0;\ntp=h-r;k={(T0 + i * 10) * 1000};v={130 + i % 5};"
@@ -195,6 +257,8 @@ class Archivos(unittest.TestCase):
         bd.guardar_bienestar([{"dia": "2026-01-01", "sueno": 21000}])     # la API sí manda, pero un hueco no borra
         d = self.dia("2026-01-01")
         self.assertEqual((d["sueno"], d["reposo"]), (21000, 48))
+        bd.guardar_bienestar([{"dia": "2026-01-01", "pasos": 11000}], completa=True)
+        self.assertEqual(self.dia("2026-01-01")["pasos"], 11000, "el día de la exportación venía a medias")
 
     def test_bomba(self):
         with mock.patch.object(archivos, "MAX_TOTAL", 1000), self.assertRaises(archivos.NoSirve):

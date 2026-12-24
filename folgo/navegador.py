@@ -180,7 +180,8 @@ def recuperar(ruta):
     config.DATOS = taller
     try:
         bd.preparar()
-        vieja = sqlite3.connect(ruta)
+        # así se abre también el folgo.db de un servidor, que pide otro fichero al lado para poder leerlo
+        vieja = sqlite3.connect(Path(ruta).absolute().as_uri() + "?immutable=1", uri=True)
         try:
             vieja.execute("PRAGMA trusted_schema=OFF")
             tablas = {n for n, in vieja.execute("SELECT name FROM sqlite_master WHERE type='table'")}

@@ -3,7 +3,7 @@ const PY = 'folgo-py-314.0.8', APP = 'folgo-app', TODO = [];
 /* «Compartir» del teléfono: se guarda lo que llega y la página pregunta antes de importarlo */
 const recibe = async e => {
   const a = (await e.request.formData()).getAll('ficheros').filter(f => f.size).slice(0, 20), c = await caches.open('folgo-llega');
-  await Promise.all(a.map((f, i) => c.put('llega/' + i, new Response(f, { headers: { 'x-nombre': encodeURIComponent(f.name) } }))));
+  await Promise.all(a.map((f, i) => c.put('llega/' + i, new Response(f, { headers: { 'content-type': 'application/octet-stream', 'x-nombre': encodeURIComponent(f.name) } }))));
   return Response.redirect(new URL('./#datos/fuentes', registration.scope), 303);
 };
 addEventListener('install', e => {

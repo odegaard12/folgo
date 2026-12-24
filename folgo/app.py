@@ -1,5 +1,6 @@
 """Servidor web. Todo exige sesión salvo lo que está en PUBLICO."""
 import functools
+import ipaddress
 import json
 import os
 import secrets
@@ -18,7 +19,7 @@ from starlette.routing import Route
 
 from . import acceso, bd, cambios, conexiones, config, datos, privacidad, sincro, subida
 from .cambios import Fallo
-from .fuentes import SinPermiso, strava
+from .fuentes import Limite, SinPermiso, strava
 from .fuentes.archivos import NoSirve
 
 WEB = Path(__file__).parent / "web"
@@ -105,7 +106,15 @@ def api(f):
 def _ip(r):
     # si la cabecera es una lista, lo último es lo que añadió tu proxy; lo anterior lo puede inventar cualquiera
     puesta = config.CABECERA_IP and r.headers.get(config.CABECERA_IP, "").split(",")[-1].strip()
-    return (puesta or (r.client.host if r.client else "?"))[:64]
+    ip = (puesta or (r.client.host if r.client else "?"))[:64]
+    try:
+        x = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if x.version == 4:
+        return ip
+    # a cada casa con IPv6 le dan una /64 entera: contar por dirección dejaría intentos sin fin
+    return str(x.ipv4_mapped or ipaddress.ip_network((int(x) >> 64 << 64, 64)))
 
 
 def _galleta(resp, nombre, valor, segundos):
@@ -238,6 +247,8 @@ def borrar(r, d):
     with sincro.parada() as quieta:
         if not quieta:
             raise Fallo(409, "Está sincronizando. Prueba en un minuto.")
+        if d.get("que") in ("todo", "archivo"):
+            subida.cancelar()                      # lo que se estaba subiendo también es suyo
         try:
             return {"bien": True, "aviso": privacidad.borrar(d.get("que"))}
         except privacidad.NoSePuede as e:
@@ -261,7 +272,7 @@ def strava_vuelta(r, _):
         try:
             strava.canjear(grant_type="authorization_code", code=q["code"])
             sincro.pedir_ya()
-        except (SinPermiso, RuntimeError):
+        except (SinPermiso, Limite, RuntimeError, OSError, ValueError, KeyError):
             pass  # el estado de la fuente ya dirá que no está conectada
     return _galleta(RedirectResponse("/#datos", 303), acceso.COOKIE_IDA, "", 0)
 

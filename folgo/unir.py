@@ -14,6 +14,7 @@ PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
 SOLAPE = 0.6         # parte de la actividad corta que tiene que coincidir en el tiempo
 _uno = threading.Lock()
+COLUMNAS = ("id", "inicio", "deporte", "nombre", "seg", "km", "desnivel", "kcal", "pulso", "pulso_max", "carga", "traza", "origenes", "dudas")
 DUDA = 0.15          # diferencia entre fuentes a partir de la cual se marca para revisar
 
 
@@ -39,7 +40,7 @@ def distancia(a, b):
     if a["fuente"] == b["fuente"]:
         # dos relojes subiendo a la misma cuenta: exigente, porque también hay entrenos seguidos
         return salto if comp and solape >= 0.7 and _parecido(da, db, 0.5) else None
-    if salto <= CERCA and (comp or solape >= 0.8):
+    if salto <= CERCA and solape > 0 and (comp or solape >= 0.8):    # seguidos no es lo mismo que a la vez
         return salto
     if comp and solape >= SOLAPE:
         return salto
@@ -48,16 +49,19 @@ def distancia(a, b):
         campo, margen = ("km", 0.03) if familia(a["deporte"]) in CON_DISTANCIA else ("seg", 0.03)
         if _parecido(a[campo], b[campo], margen):
             return salto
+    # hecha en otro huso: un GPX o un TCX solo trae la hora UTC y se ha leído como si fuera en casa
+    if comp and a.get("utc") and b.get("utc") and abs(a["utc"] - b["utc"]) <= 90:
+        return salto
     return None
 
 
 def agrupar(filas, aparte=frozenset()):
-    grupos = []
+    grupos, dias = [], {}       # por días: solo se compara con lo de la víspera, ese día y el siguiente
     for f in sorted(filas, key=lambda x: (PRIORIDAD.get(x["fuente"], 9), x["inicio"], x["id"])):
-        mejor = None
+        mejor, t = None, _t(f)
+        d = int(t // 86400)
         if (f["fuente"], f["id"]) not in aparte:
-            t = _t(f)
-            for g in grupos:
+            for g in sorted((g for k in (d - 1, d, d + 1) for g in dias.get(k, ())), key=lambda g: g["n"]):
                 if abs(g["t"] - t) > 86400 or g["aparte"]:
                     continue
                 ds = [distancia(m, f) for m in g["filas"]]
@@ -67,7 +71,8 @@ def agrupar(filas, aparte=frozenset()):
         if mejor:
             mejor[1]["filas"].append(f)
         else:
-            grupos.append({"t": _t(f), "filas": [f], "aparte": (f["fuente"], f["id"]) in aparte})
+            grupos.append({"n": len(grupos), "t": t, "filas": [f], "aparte": (f["fuente"], f["id"]) in aparte})
+            dias.setdefault(d, []).append(grupos[-1])
     return [g["filas"] for g in grupos]
 
 
@@ -78,6 +83,7 @@ def _primero(filas, campo):
 def fundir(filas, reglas=None, correcciones=None):
     """Un registro final por grupo. Devuelve None si está oculta."""
     filas = sorted(filas, key=lambda f: (PRIORIDAD.get(f["fuente"], 9), -(f["seg"] or 0)))
+    a_mano = [(correcciones or {}).get((f["fuente"], f["id"]), {}) for f in filas]
     p = filas[0]
     # un trozo suelto dentro de una salida larga se absorbe, pero sus cifras no valen para el total
     enteras = [f for f in filas if _dura(f) >= _dura(p) / 2]
@@ -85,6 +91,7 @@ def fundir(filas, reglas=None, correcciones=None):
     dep = aplicar_reglas(p["deporte"], p["nombre"], p["inicio"][:10], reglas)
     if dep in GENERICO:
         dep = concreto["deporte"]
+    dep = next((c["deporte"] for c in a_mano if c.get("deporte")), dep)    # antes de decidir si la distancia vale
     a = {"id": f"{p['fuente']}-{p['id']}", "inicio": p["inicio"], "deporte": dep, "nombre": p["nombre"]}
     for k in ("seg", "km", "desnivel", "kcal", "pulso", "pulso_max", "carga"):
         a[k] = _primero(enteras, k)
@@ -102,8 +109,8 @@ def fundir(filas, reglas=None, correcciones=None):
         vs = [f[k] for f in fiables if f[k]]
         if len(vs) > 1 and (max(vs) - min(vs)) / max(vs) > DUDA:
             dudas.append(k)
-    for f in filas:
-        for k, v in (correcciones or {}).get((f["fuente"], f["id"]), {}).items():
+    for c in reversed(a_mano):               # la última es la del registro principal, que es donde escribe la ficha
+        for k, v in c.items():
             if k == "oculta" and v:
                 return None
             if k in a and k != "id":
@@ -150,12 +157,12 @@ def _recalcular():
             grupos = [g for g in grupos if vale(g)]
         else:
             sueltas = []
-        c.execute("INSERT OR REPLACE INTO ajuste VALUES('sueltas',?)", (json.dumps(
-            [{k: a[k] for k in ("inicio", "deporte", "nombre", "seg", "km", "origenes")} for a in sueltas], ensure_ascii=False),))
+        texto = json.dumps([{k: a[k] for k in ("inicio", "deporte", "nombre", "seg", "km", "origenes")} for a in sueltas], ensure_ascii=False)
+        c.execute("INSERT INTO ajuste VALUES('sueltas',?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor "
+                  "WHERE valor<>excluded.valor", (texto,))
         unidas = [a for g in grupos if (a := fundir(g, reglas, corr))]
-        c.execute("DELETE FROM actividad")
-        c.executemany(
-            "INSERT INTO actividad VALUES(:id,:inicio,:deporte,:nombre,:seg,:km,:desnivel,:kcal,:pulso,:pulso_max,"
-            ":carga,:traza,:origenes,:dudas)",
-            [{**a, "origenes": json.dumps(a["origenes"]), "dudas": json.dumps(a["dudas"])} for a in unidas])
+        nuevas = [tuple(json.dumps(a[k]) if k in ("origenes", "dudas") else a[k] for k in COLUMNAS) for a in unidas]
+        if [tuple(r) for r in c.execute("SELECT * FROM actividad ORDER BY rowid")] != nuevas:      # si no, se gastaría la tarjeta SD en balde
+            c.execute("DELETE FROM actividad")
+            c.executemany(f"INSERT INTO actividad VALUES({','.join('?' * len(COLUMNAS))})", nuevas)
     return len(filas), len(unidas)

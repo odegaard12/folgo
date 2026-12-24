@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 
 from . import config
 
@@ -12,7 +12,7 @@ ESQUEMA = """
 CREATE TABLE IF NOT EXISTS origen(
   fuente TEXT NOT NULL, id TEXT NOT NULL, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT,
   seg INTEGER, total INTEGER, km REAL, desnivel REAL, kcal INTEGER, pulso INTEGER, pulso_max INTEGER,
-  carga REAL, traza TEXT, aparato TEXT, PRIMARY KEY(fuente, id));
+  carga REAL, traza TEXT, aparato TEXT, utc INTEGER, PRIMARY KEY(fuente, id));
 CREATE INDEX IF NOT EXISTS origen_inicio ON origen(inicio);
 CREATE TABLE IF NOT EXISTS actividad(
   id TEXT PRIMARY KEY, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT, seg INTEGER, km REAL,
@@ -39,21 +39,24 @@ def abrir():
     """Conexión con transacción: confirma al salir bien, deshace si hay error y siempre cierra."""
     config.DATOS.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(config.DATOS / "folgo.db", timeout=30)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA synchronous=NORMAL")  # con WAL no corrompe y cuida las tarjetas SD
     try:
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA synchronous=NORMAL")  # con WAL no corrompe y cuida las tarjetas SD
         with c:
             yield c
     finally:
         c.close()
 
 
-def copia():
+def copia(d=None):
     """Copia entera y coherente aunque Folgo esté funcionando. Lleva las claves guardadas y los datos: a buen recaudo."""
-    d = config.DATOS / "copia.db"
+    d = d or config.DATOS / "copia.db"
     d.unlink(missing_ok=True)
     with abrir() as c:
         c.execute("VACUUM INTO ?", (str(d),))
+    with contextlib.closing(sqlite3.connect(d)) as c, c:     # una sesión cerrada después no puede volver con la copia
+        c.execute("DELETE FROM sesion")
+        c.execute("DELETE FROM intento")
     d.chmod(0o600)
     return d
 
@@ -71,26 +74,43 @@ def copia_del_dia(hoy=None):
     d.mkdir(mode=0o700, exist_ok=True)
     if shutil.disk_usage(d).free < 5 * (config.DATOS / "folgo.db").stat().st_size:
         raise OSError("no queda sitio en el disco")
-    nueva = d / "nueva.db"             # hasta que no está entera no lleva nombre de copia
-    nueva.unlink(missing_ok=True)
-    with abrir() as c:
-        c.execute("VACUUM INTO ?", (str(nueva),))
-    nueva.chmod(0o600)
-    nueva.replace(d / f"folgo-{hoy}.db")
+    copia(d / "nueva.db").replace(d / f"folgo-{hoy}.db")       # hasta que no está entera no lleva nombre de copia
     for viejo in copias()[:-7]:
         (d / f"folgo-{viejo}.db").unlink()
 
 
+def deshacer():
+    """Lo que había antes de cada recuperación, de lo más viejo a lo más nuevo. También se puede recuperar."""
+    return sorted(p.stem for p in (config.DATOS / "copias").glob("antes-de-recuperar*.db"))
+
+
 def recuperar(dia):
-    """Vuelve a los datos de ese día sin parar Folgo. La contraseña y las conexiones se quedan como están ahora."""
-    if dia not in copias():
-        raise ValueError(f"No hay copia de ese día. Hay de: {', '.join(copias()) or 'ninguno'}")
+    """Vuelve a los datos de ese día sin parar Folgo. La contraseña y las conexiones se quedan como están ahora.
+    Devuelve dónde ha quedado lo que había. Si la base de ahora no se puede leer, se aparta entera y vale todo lo de la copia."""
     d = config.DATOS / "copias"
-    with contextlib.closing(sqlite3.connect(f"file:{d / f'folgo-{dia}.db'}?mode=ro", uri=True)) as vieja:
-        if vieja.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+    if dia not in copias() + deshacer():
+        raise ValueError(f"No hay copia de ese día. Hay de: {', '.join(copias() + deshacer()) or 'ninguno'}")
+    cual = d / (f"folgo-{dia}.db" if dia in copias() else f"{dia}.db")
+    with contextlib.closing(sqlite3.connect(f"file:{cual}?mode=ro", uri=True)) as vieja:
+        try:
+            sana = vieja.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        except sqlite3.DatabaseError:
+            sana = False
+        if not sana:
             raise ValueError("Esa copia está estropeada. No se ha cambiado nada.")
-        copia().replace(d / "antes-de-recuperar.db")
-        queda = {k: leer(k) for k in ("clave", "totp", "claves", "strava_refresco")}
+        ahora, queda = datetime.now().strftime("%Y%m%d-%H%M%S-%f"), {}
+        antes = d / f"antes-de-recuperar-{ahora}.db"
+        try:
+            copia(antes)
+            queda = {k: leer(k) for k in ("clave", "totp", "claves", "strava_refresco")}
+        except sqlite3.OperationalError:       # ocupada o sin sitio: no está rota
+            raise
+        except sqlite3.DatabaseError:
+            antes.unlink(missing_ok=True)
+            antes = d / f"estropeada-{ahora}.db"
+            for f in ("", "-wal", "-shm"):
+                if (p := config.DATOS / f"folgo.db{f}").exists():
+                    p.replace(f"{antes}{f}")
         with contextlib.closing(sqlite3.connect(config.DATOS / "folgo.db", timeout=30)) as c:
             vieja.backup(c)
     preparar()
@@ -98,6 +118,10 @@ def recuperar(dia):
         guardar(k, v)
     with abrir() as c:
         c.execute("DELETE FROM sesion")            # una sesión cerrada desde entonces no puede volver a valer
+    for viejo in deshacer()[:-5]:
+        if viejo != dia:
+            (d / f"{viejo}.db").unlink()
+    return antes
 
 
 def preparar():
@@ -110,6 +134,11 @@ def preparar():
             c.execute("ALTER TABLE fuerza ADD COLUMN seg INTEGER")
             c.execute("ALTER TABLE fuerza ADD COLUMN series TEXT")
             c.execute("DELETE FROM ajuste WHERE clave='estado'")   # obliga a una pasada entera, que rellena lo nuevo
+        if "utc" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:       # bases hasta la 1.4
+            c.execute("ALTER TABLE origen ADD COLUMN utc INTEGER")
+            c.execute("UPDATE origen SET utc=CAST(substr(id,2) AS INTEGER) WHERE fuente='archivo'")
+        # sin esto, abrir el panel leía las series enteras (casi toda la base) para llegar a esta columna
+        c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos) WHERE latidos IS NOT NULL")
 
 
 def leer(clave, defecto=None):
@@ -133,6 +162,8 @@ def guardar_bienestar(filas, completa=False):
     """Un hueco nunca borra lo que había. Con «completa» además se respeta lo ya guardado y solo se rellena."""
     gana, pierde = ("{0}", "excluded.{0}") if completa else ("excluded.{0}", "{0}")
     pone = [f"{k}=COALESCE({gana.format(k)},{pierde.format(k)})" for k in DIA[5:]]
+    if completa:                 # los pasos solo crecen: el día en que se pidió la exportación venía a medias
+        pone[DIA[5:].index("pasos")] = "pasos=COALESCE(MAX(pasos,excluded.pasos),pasos,excluded.pasos)"
     # el sueño va en bloque: no se mezclan las fases de un reloj con el total de otro
     manda = "bienestar.sueno" if completa else "excluded.sueno"
     otro = ("bienestar", "excluded") if completa else ("excluded", "bienestar")
@@ -143,12 +174,22 @@ def guardar_bienestar(filas, completa=False):
 
 
 CAMPOS = ("fuente", "id", "inicio", "deporte", "nombre", "seg", "total", "km", "desnivel", "kcal",
-          "pulso", "pulso_max", "carga", "traza", "aparato")
+          "pulso", "pulso_max", "carga", "traza", "aparato", "utc")
+
+
+def recortadas(fuente, filas):
+    """Las que ya estaban y llegan con otra duración o distancia: su detalle ya no vale. Se mira antes de guardarlas."""
+    with abrir() as c:
+        habia = {r["id"]: r for r in c.execute("SELECT id,seg,km FROM origen WHERE fuente=?", (fuente,))}
+    return [f["id"] for f in filas if (v := habia.get(f["id"]))
+            and (abs((v["seg"] or 0) - f["seg"]) > 5 or abs((v["km"] or 0) - (f["km"] or 0)) > 0.02)]
 
 
 def guardar_origen(filas):
     """Inserta o actualiza. Un dato que ahora llega vacío no borra el que ya había."""
-    pone = ",".join(f"{k}=COALESCE(excluded.{k},{k})" for k in CAMPOS[2:])
+    # el FIT de un deporte que el reloj no conoce llega como «Workout»: no quita el que ya se sabía por otro fichero
+    dep = "CASE WHEN excluded.fuente='archivo' AND excluded.deporte='Workout' THEN deporte ELSE excluded.deporte END"
+    pone = ",".join(f"{k}={dep if k == 'deporte' else f'COALESCE(excluded.{k},{k})'}" for k in CAMPOS[2:])
     with abrir() as c:
         c.executemany(
             f"INSERT INTO origen({','.join(CAMPOS)}) VALUES({','.join(':' + k for k in CAMPOS)}) "

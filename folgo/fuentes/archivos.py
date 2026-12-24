@@ -8,6 +8,7 @@ import io
 import json
 import math
 import re
+import sqlite3
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
@@ -18,6 +19,7 @@ from zoneinfo import ZoneInfo
 import pyzipper
 
 from .. import bd, config
+from ..deportes import FAMILIA, GENERICO, familia, simple
 from . import fit
 
 MAX_FICHERO = 32 * 2**20       # un entreno larguísimo no pasa de 20 MB
@@ -85,13 +87,14 @@ def codificar(pts):
 
 
 def _subida(alts):
-    """Desnivel positivo sin contar el temblor del altímetro (menos de 3 m)."""
-    total, base = 0, None
-    for a in alts:
-        if base is None or a < base:
-            base = a
-        elif a - base >= 3:
-            total, base = total + a - base, a
+    """Desnivel positivo sin contar el temblor del altímetro: una subida acaba cuando de verdad se bajan 3 m."""
+    total, valle, cima = 0, None, None
+    for a in [*alts, -math.inf]:
+        if valle is None or a < valle or cima - a >= 3:
+            if valle is not None and cima - valle >= 3:
+                total += cima - valle
+            valle = cima = a
+        cima = max(cima, a)
     return round(total) or None
 
 
@@ -109,7 +112,7 @@ def _actividad(utc, deporte, puntos=(), desfase=None, **k):
          "nombre": str(k.get("nombre") or "")[:200] or None, "seg": _ent(seg), "total": _ent(total), "km": round(km, 3) if km else None,
          "desnivel": k.get("desnivel") or _subida(alts), "kcal": _ent(k.get("kcal")),
          "pulso": _ent(k.get("pulso")) or (round(sum(fcs) / len(fcs)) if fcs else None),
-         "pulso_max": _ent(k.get("pulso_max")) or (max(fcs) if fcs else None), "aparato": k.get("aparato"),
+         "pulso_max": _ent(k.get("pulso_max")) or (max(fcs) if fcs else None), "aparato": k.get("aparato"), "utc": int(utc),
          "traza": codificar(gps[::max(1, len(gps) // 400)] + gps[-1:]) if len(gps) > 1 else None}
     return f, _series(utc, puntos)
 
@@ -200,8 +203,8 @@ def _xml(b):
     # el byte nulo delata UTF-16, donde las definiciones no se verían
     if b"<!DOCTYPE" in b[:4096] or b"<!ENTITY" in b or b"\0" in b[:200]:
         raise ValueError("XML con definiciones")
-    if len(b) > MAX_XML or b.count(b"<") > 3_000_000:
-        raise ValueError("XML demasiado grande")
+    if len(b) > MAX_XML or b.count(b"<") - b.count(b"</") > 700_000:      # lo que llena la memoria son los elementos
+        raise NoSirve("Ese fichero pesa demasiado para leerlo en TCX o GPX. Tráelo en FIT.")
     raiz = ET.fromstring(b.strip())
     for e in raiz.iter():
         e.tag = e.tag.rsplit("}", 1)[-1]
@@ -325,9 +328,11 @@ def zepp_dias(filas):
 
 
 # --- Garmin -----------------------------------------------------------------------------------
-GARMIN_DEPORTE = (("trail_running", "TrailRun"), ("treadmill", "VirtualRun"), ("indoor_running", "VirtualRun"), ("running", "Run"),
+GARMIN_DEPORTE = (("e_bike", "EBikeRide"), ("virtual_run", "VirtualRun"), ("trail_running", "TrailRun"), ("treadmill", "VirtualRun"), ("indoor_running", "VirtualRun"), ("running", "Run"),
                   ("walking", "Walk"), ("hiking", "Hike"), ("mountain_biking", "MountainBikeRide"), ("gravel", "GravelRide"),
-                  ("indoor_cycling", "VirtualRide"), ("virtual_ride", "VirtualRide"), ("cycling", "Ride"), ("swimming", "Swim"),
+                  ("indoor_cycling", "VirtualRide"), ("virtual_ride", "VirtualRide"), ("cycling", "Ride"), ("biking", "Ride"),
+                  ("cyclocross", "Ride"), ("bmx", "Ride"), ("_run", "Run"), ("climbing", "RockClimbing"),
+                  ("bouldering", "RockClimbing"), ("swimming", "Swim"),
                   ("strength", "WeightTraining"), ("hiit", "HighIntensityIntervalTraining"), ("yoga", "Yoga"),
                   ("pilates", "Pilates"), ("padel", "Padel"), ("tennis", "Tennis"), ("squash", "Squash"),
                   ("badminton", "Badminton"), ("pickleball", "Pickleball"), ("soccer", "Soccer"), ("rowing", "Rowing"),
@@ -399,8 +404,8 @@ def _trozos_json(f):
             raise ValueError("registro demasiado grande")
 
 
-def huawei_entrenos(f):
-    for a in _trozos_json(f):
+def huawei_entrenos(registros):
+    for a in registros:
         if not isinstance(a, dict) or not _num(a.get("startTime")):
             continue
         resumen = a.get("summaryData")
@@ -463,17 +468,45 @@ def _lineas(f, codigo="utf-8"):
         yield linea
 
 
+# --- Strava: activities.csv ----------------------------------------------------------------------
+STRAVA_DEPORTE = {k.lower(): k for k in FAMILIA} | {
+    "carrera": "Run", "carreravirtual": "VirtualRun", "caminata": "Walk", "senderismo": "Hike", "bicicleta": "Ride",
+    "bicicletavirtual": "VirtualRide", "entrenamientoconpesas": "WeightTraining", "natacion": "Swim", "piragua": "Canoeing",
+    "remo": "Rowing", "tenis": "Tennis", "futbol": "Soccer", "footballsoccer": "Soccer", "escalada": "RockClimbing",
+    "rockclimb": "RockClimbing"}
+MESES = {m: i % 12 + 1 for i, m in enumerate("ene feb mar abr may jun jul ago sep oct nov dic jan _ _ apr _ _ _ aug _ _ _ dec".split())}
+
+
+def _fecha_strava(t):
+    """«16 dic 2026, 18:15:00» o «Dec 16, 2026, 6:15:00 PM», en UTC. None si no se entiende: mejor contarlo que inventarlo."""
+    m = re.fullmatch(r"(\d+) ([a-z]+) (\d{4}), (\d+):(\d+):(\d+)", s := simple(t).replace(".", "").strip())
+    if m:
+        d, mes, a, h, mi, seg = m.groups()
+    elif m := re.fullmatch(r"([a-z]+) (\d+), (\d{4}), (\d+):(\d+):(\d+)\s*([ap])m", s):
+        mes, d, a, h, mi, seg, x = m.groups()
+        h = int(h) % 12 + 12 * (x == "p")
+    else:
+        return None
+    try:
+        return datetime(int(a), MESES[mes[:3]], int(d), int(h), int(mi), int(seg), tzinfo=UTC).timestamp()
+    except (KeyError, ValueError):
+        return None
+
+
 # --- reparto ----------------------------------------------------------------------------------------
 class Importacion:
     def __init__(self, avisa=lambda r: None):
         self.r = {"leidos": 0, "actividades": 0, "nuevas": 0, "dias": 0, "ignorados": 0, "errores": 0}
-        self.avisa, self.total, self.nombres, self.tanda = avisa, 0, {}, []
+        self.avisa, self.total, self.nombres, self.tanda, self.suelto = avisa, 0, {}, [], False
 
     # guardar
     def _acts(self, pares, titulo=None):
         pares = [(f, s) for f, s in pares if (f["seg"] or 0) >= 60]
         if titulo and len(pares) == 1:
-            pares[0][0]["nombre"] = titulo
+            f, dep = pares[0][0], titulo[1]
+            f["nombre"] = titulo[0]
+            if dep and (f["deporte"] in GENERICO or familia(f["deporte"]) != familia(dep)):    # el reloj afina más: trail, cinta
+                f["deporte"] = dep
         self.tanda += pares
         if len(self.tanda) >= 25:
             self.guarda()
@@ -486,7 +519,8 @@ class Importacion:
         bd.guardar_origen([f for f, _ in pares])
         with bd.abrir() as c:
             c.executemany("INSERT INTO detalle(fuente,id,series) VALUES('archivo',?,?) "
-                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL",
+                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL "
+                          "WHERE excluded.series LIKE '%\"heartrate\"%' OR COALESCE(detalle.series,'') NOT LIKE '%\"heartrate\"%'",
                           [(f["id"], json.dumps(s)) for f, s in pares if s])
         self.r["actividades"] += len(pares)
         self.r["nuevas"] += len({f["id"] for f in nuevas})
@@ -505,6 +539,14 @@ class Importacion:
         self.r["dias"] += len(limpias)
 
     # leer
+    def _una_a_una(self, lee, registros):
+        """Un registro raro cuenta como error y no se lleva por delante a los demás."""
+        for r in registros:
+            try:
+                yield from lee([r])
+            except Exception:
+                self.r["errores"] += 1
+
     def fichero(self, nombre, f, tam):
         """Un fichero suelto o una entrada de un zip."""
         n = nombre.lower().replace("\\", "/")
@@ -515,9 +557,9 @@ class Importacion:
         try:
             if not self._uno(n, base, f, tam, self.nombres.get(nombre)):
                 self.r["ignorados"] += 1
-        except (ClaveMala, NoSirve):
-            raise
-        except Exception:                 # un fichero roto no para los demás
+        except Exception as e:            # un fichero roto no para los demás
+            if isinstance(e, sqlite3.OperationalError) or self.suelto and isinstance(e, NoSirve):
+                raise                     # sin sitio o con la base ocupada no es culpa del fichero
             self.r["errores"] += 1
 
     def _uno(self, n, base, f, tam, titulo):
@@ -537,7 +579,7 @@ class Importacion:
             return self._tabla(base, f)
         if base.endswith(".json"):
             if "motion path detail" in n:
-                for par in huawei_entrenos(f):
+                for par in self._una_a_una(huawei_entrenos, _trozos_json(f)):
                     self._acts([par])
                 return True
             for clave, lee, guarda in (("summarizedactivities", garmin_entrenos, self._acts), ("sleepdata", garmin_dias, self._dias),
@@ -546,7 +588,11 @@ class Importacion:
                     b = f.read(MAX_JSON + 1)
                     if len(b) > MAX_JSON:
                         raise ValueError("demasiado grande")
-                    guarda(list(lee(json.loads(b))))
+                    d = json.loads(b)
+                    d = d if isinstance(d, list) else [d]
+                    if lee is garmin_entrenos:
+                        d = [{"summarizedActivitiesExport": [a]} for x in d for a in x.get("summarizedActivitiesExport", [])]
+                    guarda(list(self._una_a_una(lee, d)))
                     return True
         return False
 
@@ -554,13 +600,13 @@ class Importacion:
         filas = csv.DictReader(_lineas(f, "utf-8-sig"))
         cab = set(filas.fieldnames or ())
         if base.endswith("hlth_center_sport_record.csv"):
-            self._acts(list(xiaomi_entrenos(filas)))
+            self._acts(list(self._una_a_una(xiaomi_entrenos, filas)))
         elif base.endswith(("hlth_center_aggregated_fitness_data.csv", "hlth_center_fitness_data.csv")):
-            self._dias(xiaomi_dias(filas))
+            self._dias(self._una_a_una(xiaomi_dias, filas))
         elif {"startTime", "type"} <= cab and any(c.startswith("sportTime") for c in cab):
-            self._acts(list(zepp_entrenos(filas)))
+            self._acts(list(self._una_a_una(zepp_entrenos, filas)))
         elif {"date", "deepSleepTime"} <= cab or {"date", "steps", "runDistance"} <= cab:
-            self._dias(zepp_dias(filas))
+            self._dias(self._una_a_una(zepp_dias, filas))
         else:
             return False
         return True
@@ -572,6 +618,9 @@ class Importacion:
                 raise NoSirve("El zip trae demasiados ficheros.")
             z = pyzipper.AESZipFile(ruta)
         except (zipfile.BadZipFile, pyzipper.BadZipFile):
+            if dentro:
+                self.r["errores"] += 1
+                return
             raise NoSirve("El zip está dañado o no se ha subido entero.") from None
         with z:
             entradas = [i for i in z.infolist() if not i.is_dir()]
@@ -601,7 +650,9 @@ class Importacion:
                     self.r["ignorados"] += 1
                     continue
                 with z.open(i) as f:
-                    if es_zip:
+                    if es_zip and i.compress_type == 0 and not i.flag_bits & 1:
+                        self.zip(f, clave, dentro + 1)         # sin comprimir se lee donde está: en un móvil la copia no cabría
+                    elif es_zip:
                         self._zip_dentro(f, clave, dentro)
                     else:
                         self.fichero(i.filename, f, i.file_size)
@@ -618,14 +669,21 @@ class Importacion:
             self.zip(t, clave, dentro + 1)
 
     def _nombres_strava(self, z, entradas):
-        """Los ficheros de Strava no llevan el nombre del entreno: está en activities.csv."""
+        """Los ficheros de Strava no llevan el nombre ni el deporte: están en activities.csv. Ahí salen también los entrenos sin fichero."""
         for i in entradas:
-            if i.filename == "activities.csv" and i.file_size < MAX_FICHERO:
+            if PurePosixPath(i.filename).name == "activities.csv" and i.file_size < MAX_FICHERO:
                 with z.open(i) as f:
                     for fila in csv.reader(_lineas(f)):
-                        suyo = next((x for x in fila if x.startswith("activities/")), None)
-                        if suyo and len(fila) > 2:
-                            self.nombres[suyo] = fila[2][:200]
+                        if len(fila) < 5 or not fila[0].isdigit():
+                            continue
+                        dep = STRAVA_DEPORTE.get(re.sub(r"[^a-z]", "", simple(fila[3])))
+                        if suyo := next((x for x in fila if x.startswith("activities/")), None):
+                            self.nombres[i.filename[:-len("activities.csv")] + suyo] = (fila[2][:200], dep)
+                        elif (utc := _fecha_strava(fila[1])) and len(fila) > 17 and (_num(fila[15]) or 0) >= 60:
+                            self._acts([_actividad(utc, dep or "Workout", nombre=fila[2], total=_num(fila[15]),
+                                                   seg=_num(fila[16]) or _num(fila[15]), km=(_num(fila[17]) or 0) / 1000 or None)])
+                        else:
+                            self.r["errores"] += 1
 
 
 def importar(ruta, nombre, clave=None, avisa=lambda r: None):
@@ -642,6 +700,7 @@ def importar(ruta, nombre, clave=None, avisa=lambda r: None):
             f.seek(0, 2)
             tam = f.tell()
             f.seek(0)
+            imp.suelto = True
             imp.fichero(nombre, f, tam)
     imp.guarda()
     r = imp.r

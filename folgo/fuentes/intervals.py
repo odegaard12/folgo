@@ -1,10 +1,11 @@
 """intervals.icu: actividades, carga y bienestar."""
 import base64
 import re
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from .. import bd, config
-from . import pedir
+from . import pedir, utc
 
 API = "https://intervals.icu/api/v1"
 
@@ -30,17 +31,26 @@ def fila(a):
             "km": round((a.get("distance") or 0) / 1000, 3) or None, "desnivel": a.get("total_elevation_gain") or None,
             "kcal": round(a.get("calories") or 0) or None, "pulso": round(a.get("average_heartrate") or 0) or None,
             "pulso_max": round(a.get("max_heartrate") or 0) or None, "carga": a.get("icu_training_load") or None,
-            "aparato": a.get("device_name")}
+            "aparato": a.get("device_name"), "utc": utc(a.get("start_date"))}
 
 
 def sincronizar(completa=False):
-    hoy = date.today()
+    hoy = datetime.now(ZoneInfo(config.ZONA)).date()       # el contenedor va en UTC
     desde = "2010-01-01" if completa else (hoy - timedelta(days=21)).isoformat()
     rango = {"oldest": desde, "newest": hoy.isoformat()}
     # lo que intervals recibe de Strava llega vacío (Strava no deja reenviarlo): eso ya entra por Strava
     acts = [fila(a) for a in _get(f"/athlete/{config.INTERVALS_ATLETA}/activities", **rango)
             if a.get("start_date_local") and a.get("type") and a.get("source") != "STRAVA"]
+    fuera = bd.recortadas("intervals", acts)
     bd.guardar_origen(acts)
+    with bd.abrir() as c:
+        c.executemany("DELETE FROM detalle WHERE fuente='intervals' AND id=?", [(i,) for i in fuera])
+    if completa and acts:    # lo borrado allí también se borra aquí, sin pasar de lo más viejo que ha contestado
+        vale, desde = {a["id"] for a in acts}, min(a["inicio"] for a in acts)
+        with bd.abrir() as c:
+            idas = [(r[0],) for r in c.execute("SELECT id FROM origen WHERE fuente='intervals' AND inicio>=?", (desde,)) if r[0] not in vale]
+            for t in ("origen", "detalle"):
+                c.executemany(f"DELETE FROM {t} WHERE fuente='intervals' AND id=?", idas)
     bd.guardar_bienestar([
         {"dia": w["id"], "sueno": w.get("sleepSecs") or None, "ligero": w.get("LightSleep"), "profundo": w.get("DeepSleep"),
          "rem": w.get("REMSleep"), "reposo": w.get("restingHR"), "hrv": w.get("hrv"), "pasos": w.get("steps"),

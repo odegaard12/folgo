@@ -29,7 +29,7 @@ export function roda(el, acts, abrir, alAnio) {
     centro(null, delAnio);
     svg.onpointermove = svg.onpointerdown = e => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2; if (Math.hypot(x, y) < b.width * .1) return ve(null); let g = Math.atan2(x, -y); if (g < 0) g += 2 * Math.PI; ve(Math.floor(g / G)) };
     svg.onpointerleave = e => { if (e.pointerType === 'mouse') ve(null) };
-    svg.onclick = () => { const l = sel != null && porDia.get(n0 + sel); if (l) abrir(l[0].id) };
+    svg.onclick = () => { const a = sel != null && porDia.get(n0 + sel)?.find(q => !solo || q.f === solo); if (a) abrir(a.id) };
     svg.onkeydown = e => { const p = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 7, ArrowDown: -7 }[e.key]; if (p) { e.preventDefault(); ve(((sel ?? NHOY - n0) + p + N) % N) } else if (e.key === 'Enter') svg.onclick() };
     function ve(d) {
       sel = d; const a = $('.aguja', svg); if (d == null) { a.setAttribute('visibility', 'hidden'); return centro(null, delAnio) }

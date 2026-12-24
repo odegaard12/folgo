@@ -1,5 +1,26 @@
 # Cambios
 
+## 1.5.0 (24/12/2026)
+
+- Actividades, por semanas: una fila por semana y una columna por día, con el tiempo, la distancia, la carga y el sueño de cada una.
+- Hoy: cuánta carga llevas esta semana y cuánta es habitual en ti. El consejo tiene en cuenta también el pulso en reposo.
+- En la ficha: lo que tuvo de especial ese entreno, y la primera mitad frente a la segunda.
+- Récords: qué tiempo podrías hacer en cada distancia, a partir de tu mejor marca de los tres últimos meses.
+- Los kilómetros se comparan mejor entre sí y el más rápido va resaltado. Las tablas de las gráficas llevan el total.
+- En el teléfono, Hoy empieza por lo de hoy y la rueda del año va después. Revisar cabe en una línea por actividad y dice qué no coincide.
+- El panel abierto de un día para otro cambia de día solo, y se actualiza al recuperar la conexión.
+- Abrir una actividad desde la primera página ya la enseña siempre, y el gesto de volver cierra también tu año en imágenes.
+- Strava e intervals.icu: si allí corriges o borras una actividad, aquí también. Una actividad que falla ya no corta el resto.
+- El zip de Strava trae también las actividades sin archivo, con su nombre y su deporte.
+- Se reconoce como la misma una actividad guardada con la hora de otro país, y dos seguidas ya no se unen.
+- Volver a una copia guarda antes lo que había, se puede deshacer y funciona aunque la base esté estropeada. Las copias no llevan sesiones abiertas.
+- Con teclado, el foco ya no se pierde al filtrar ni al pasar de una actividad a otra.
+- En la ficha vuelven a verse los valores al recorrer las gráficas y los avisos al guardar: quedaban tapados.
+- El consejo del día ya no dice que nada te frena si vas muy cargado, y un paseo no cuenta como entreno del día.
+- Una fila rara en el zip del reloj ya no deja fuera las demás. Si falta sitio en el disco, lo dice y se puede repetir.
+- Una respuesta vacía de Strava o de Hevy no borra nada.
+- Cuerpo y Tendencias se abren mucho más rápido, sobre todo en iPhone. El servidor también lee y escribe menos.
+
 ## 1.4.0 (23/12/2026)
 
 - Compartir con Folgo: en Android, con Folgo instalado, un entreno o un zip se manda desde el menú Compartir. En el ordenador, un FIT, GPX o TCX se abre con doble clic. Siempre pregunta antes de importar.

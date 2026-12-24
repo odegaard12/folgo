@@ -16,6 +16,7 @@ _ya = threading.Event()
 def ciclo():
     with _turno:
         estado = bd.leer("estado", {})
+        habia = set(estado)
         for nombre, f in FUENTES.items():
             if not f.activa():
                 estado.pop(nombre, None)
@@ -38,7 +39,8 @@ def ciclo():
                 log.exception("sincronizando %s", nombre)
                 e["error"] = "Fallo inesperado; mira los registros del servidor"
         n, u = unir.recalcular()
-        bd.guardar("estado", estado)
+        hay = bd.leer("estado", {})       # lo desconectado mientras tanto se queda olvidado
+        bd.guardar("estado", {n: e for n, e in estado.items() if n not in habia or n in hay})
         log.info("%s registros -> %s actividades", n, u)
 
 

@@ -77,9 +77,12 @@ export async function verAnio(D, anio, pide) {
     if (e.target.closest('[data-comparte]')) { cancelAnimationFrame(cron); dibuja(1); comparteLienzo(c, `folgo-${anio}-${i + 1}.png`) }
   };
   dia.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); ve(i + d) } };
+  // como la ficha: el gesto de volver lo cierra, no te saca de la página
+  history.pushState({ anio: 1 }, ''); dia.onclose = () => { if (history.state?.anio) history.back() };
   dia.showModal(); ve(0);
 }
 
+addEventListener('popstate', () => { if (!history.state?.anio) $('#anio').close() });
 export const comparteLienzo = (c, nombre) => c.toBlob(async b => {
   const f = new File([b], nombre, { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { });
   const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000);

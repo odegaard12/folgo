@@ -3,6 +3,7 @@ import logging
 import re
 import secrets
 import shutil
+import sqlite3
 import threading
 import time
 
@@ -91,9 +92,17 @@ def leer(nombre, clave, ruta=None, avisa=lambda leidos: None):
         fin = {"fase": "clave", "mala": bool(clave)}
     except archivos.NoSirve as e:
         fin = {"fase": "error", "error": str(e)}
+    except sqlite3.OperationalError:
+        log.error("importando: la base está ocupada o no queda sitio")
+        fin = {"fase": "error", "error": "No se ha podido guardar todo: puede que falte sitio en el disco. Vuelve a subirlo y seguirá, sin repetir nada."}
     except Exception as e:
         log.error("importando: %s", type(e).__name__)      # sin traza: podría llevar datos del fichero
         fin = {"fase": "error", "error": "No he podido leer ese fichero."}
+    if fin["fase"] == "error":
+        try:
+            unir.recalcular()            # lo que entró antes del fallo ya está guardado: que se vea
+        except Exception as e:           # si esto también falla, que no se quede «leyendo» para siempre
+            log.error("recalculando tras importar: %s", type(e).__name__)
     with _cerrojo:
         _estado.clear()
         _estado.update(fin)

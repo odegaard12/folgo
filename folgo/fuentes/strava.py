@@ -3,7 +3,7 @@ import base64
 import json
 
 from .. import bd, config
-from . import Limite, SinPermiso, pedir, reducir
+from . import Limite, SinPermiso, pedir, reducir, utc
 
 API = "https://www.strava.com/api/v3"
 SERIES = "time,distance,latlng,altitude,heartrate,velocity_smooth,cadence,watts"
@@ -23,7 +23,12 @@ def canjear(**datos):
 
 
 def token():
-    return canjear(grant_type="refresh_token", refresh_token=bd.leer("strava_refresco") or config.STRAVA_REFRESCO)
+    try:
+        return canjear(grant_type="refresh_token", refresh_token=bd.leer("strava_refresco") or config.STRAVA_REFRESCO)
+    except RuntimeError as e:
+        if str(e) == "HTTP 400":         # así contesta Strava cuando se le ha quitado el permiso: esperar no lo arregla
+            raise SinPermiso("400") from None
+        raise
 
 
 def revocar():
@@ -50,7 +55,8 @@ def fila(a):
             "desnivel": a.get("total_elevation_gain") or None, "kcal": round(a.get("calories") or 0) or None,
             "pulso": round(a.get("average_heartrate") or 0) or None,
             "pulso_max": round(a.get("max_heartrate") or 0) or None,
-            "traza": (a.get("map") or {}).get("summary_polyline") or None, "aparato": a.get("device_name")}
+            "traza": (a.get("map") or {}).get("summary_polyline") or None, "aparato": a.get("device_name"),
+            "utc": utc(a.get("start_date"))}
 
 
 def resumen(d):
@@ -66,15 +72,17 @@ def sincronizar(completa=False):
     while True:
         lista, _ = _get(tok, "/athlete/activities", per_page=200 if completa else 50, page=pagina)
         vistos += [fila(a) for a in lista]
-        if not completa or len(lista) < 200:
+        if not completa or not lista:    # una página corta no es la última: Strava solo avisa del final con una vacía
             break
         pagina += 1
+    fuera = bd.recortadas("strava", vistos)     # sus parciales, récords y serie se vuelven a pedir
     bd.guardar_origen(vistos)
-    if completa:  # lo borrado en Strava también se borra aquí
-        with bd.abrir() as c:
-            viejos = {r[0] for r in c.execute("SELECT id FROM origen WHERE fuente='strava'")}
-            c.executemany("DELETE FROM origen WHERE fuente='strava' AND id=?",
-                          [(i,) for i in viejos - {f["id"] for f in vistos}])
+    with bd.abrir() as c:
+        if completa and vistos:  # lo borrado en Strava también se borra aquí; una lista vacía es más un fallo que un borrado
+            idas = {r[0] for r in c.execute("SELECT id FROM origen WHERE fuente='strava'")} - {f["id"] for f in vistos}
+            c.executemany("DELETE FROM origen WHERE fuente='strava' AND id=?", [(i,) for i in idas])
+            fuera += idas
+        c.executemany("DELETE FROM detalle WHERE fuente='strava' AND id=?", [(i,) for i in fuera])
     _detalles(tok)
     _series_que_faltan(tok)
     return len(vistos)
@@ -105,14 +113,17 @@ def _series_que_faltan(tok):
     """Las zonas de pulso salen de la serie completa. Solo se pide si ningún otro registro de esa actividad la tiene."""
     with bd.abrir() as c:
         hay = {(r[0], r[1]) for r in c.execute("SELECT fuente,id FROM detalle WHERE series IS NOT NULL")}
+        estan = {r[0] for r in c.execute("SELECT id FROM origen WHERE fuente='strava'")}
         faltan = [o[1] for r in c.execute("SELECT origenes FROM actividad WHERE pulso IS NOT NULL ORDER BY inicio DESC")
-                  if not hay & {tuple(x) for x in json.loads(r[0])} for o in json.loads(r[0]) if o[0] == "strava"]
+                  if not hay & {tuple(x) for x in json.loads(r[0])} for o in json.loads(r[0]) if o[0] == "strava" and o[1] in estan]
     for i in faltan[:SERIES_POR_CICLO]:
         try:
             s, lleno = _series(tok, i)
         except Limite:
             return
-        except RuntimeError:
+        except RuntimeError as e:
+            if not str(e).startswith("HTTP 4"):
+                return                     # Strava está mal ahora mismo: otro día
             s, lleno = {}, False           # no la tiene: se apunta vacía para no volver a pedirla
         with bd.abrir() as c:
             c.execute("INSERT INTO detalle(fuente,id,series) VALUES('strava',?,?) "

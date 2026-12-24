@@ -41,8 +41,14 @@ def main():
         from . import navegador
         return navegador.web(*sys.argv[2:])
     from . import acceso, bd, conexiones
-    bd.preparar()
-    conexiones.aplicar()
+    try:
+        bd.preparar()
+        conexiones.aplicar()
+    except sqlite3.DatabaseError as e:
+        if isinstance(e, sqlite3.OperationalError):
+            raise
+        if orden != "recuperar":
+            sys.exit(f"La base de datos está estropeada. Vuelve a una copia con «recuperar DÍA». Hay de: {', '.join(bd.copias()) or 'ninguno'}")
     if orden == "contrasena":
         c = getpass.getpass("Contraseña nueva (mínimo 12 caracteres): ")
         if c != getpass.getpass("Repítela: "):
@@ -60,13 +66,18 @@ def main():
     elif orden == "recuperar":
         from . import unir
         if len(sys.argv) != 3:
-            sys.exit(f"Escribe el día detrás. Hay copia de: {', '.join(bd.copias()) or 'ninguno'}")
+            sys.exit(f"Escribe el día detrás. Hay copia de: {', '.join(bd.copias() + bd.deshacer()) or 'ninguno'}")
         try:
-            bd.recuperar(sys.argv[2])
+            antes = bd.recuperar(sys.argv[2])
         except ValueError as e:
             sys.exit(str(e))
         print("%s registros -> %s actividades" % unir.recalcular())
-        print("Recuperado. Lo que había está en copias/antes-de-recuperar.db. Hay que volver a entrar.")
+        print("Recuperado. Hay que volver a entrar.")
+        if antes.stem.startswith("antes"):
+            print("Para deshacerlo: recuperar", antes.stem)
+        else:
+            print(f"La base de antes no se podía leer: está apartada en copias/{antes.name}. "
+                  "Valen la contraseña y las conexiones del día recuperado.")
     elif orden == "sincronizar":
         from . import sincro
         sincro.ciclo()

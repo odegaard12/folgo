@@ -3,7 +3,7 @@ const C = 'folgo';
 /* «Compartir» del teléfono: se guarda lo que llega y la página pregunta antes de importarlo */
 const recibe = async e => {
   const a = (await e.request.formData()).getAll('ficheros').filter(f => f.size).slice(0, 20), c = await caches.open('folgo-llega');
-  await Promise.all(a.map((f, i) => c.put('llega/' + i, new Response(f, { headers: { 'x-nombre': encodeURIComponent(f.name) } }))));
+  await Promise.all(a.map((f, i) => c.put('llega/' + i, new Response(f, { headers: { 'content-type': 'application/octet-stream', 'x-nombre': encodeURIComponent(f.name) } }))));
   return Response.redirect(new URL('./#datos/fuentes', registration.scope), 303);
 };
 addEventListener('install', () => skipWaiting());
@@ -15,11 +15,11 @@ addEventListener('fetch', e => {
   e.respondWith((async () => {
     try {
       const r = await fetch(e.request);
-      if (r.status === 401) await caches.delete(C);      // sesión cerrada: fuera los datos guardados
+      if (r.status === 401 || r.type === 'opaqueredirect') await caches.delete(C);      // sesión cerrada: fuera los datos guardados
       else if (r.ok && r.type === 'basic' && !r.redirected) { const k = r.clone(); e.waitUntil(caches.open(C).then(c => c.put(e.request, k))) }
       return r;
     } catch (x) {
-      const g = !navigator.onLine && await caches.match(e.request, { ignoreVary: true }); if (g) return g;
+      const g = !navigator.onLine && await (await caches.open(C)).match(e.request, { ignoreVary: true }); if (g) return g;
       throw x;
     }
   })());

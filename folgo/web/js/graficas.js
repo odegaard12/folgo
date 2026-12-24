@@ -1,7 +1,7 @@
 import { h, pon, globo, nf, MES, num, iso, lunes, corta, fecha } from './util.js';
 
 const vivas = new Map();
-const vigia = new ResizeObserver(es => es.forEach(e => { const v = vivas.get(e.target); if (v && Math.abs(v.w - e.contentRect.width) > 2) v.pinta() }));
+const vigia = new ResizeObserver(es => es.forEach(e => { const v = vivas.get(e.target); if (!e.target.isConnected) { vigia.unobserve(e.target); vivas.delete(e.target) } else if (v && e.contentRect.width && Math.abs(v.w - e.contentRect.width) > 2) v.pinta() }));
 export const olvidar = () => { vivas.forEach((_, el) => vigia.unobserve(el)); vivas.clear() };
 
 const bonito = (max, n = 3) => { const b = max / n || 1, p = 10 ** Math.floor(Math.log10(b)), u = [1, 2, 2.5, 5, 10].find(k => k * p >= b) * p; return u };
@@ -65,8 +65,12 @@ export function graf(el, o) {
   const v = { pinta, w: 0 }; vivas.set(el, v); pinta(); vigia.observe(el); return v;
 }
 
-/* Los mismos números en una tabla, para quien no pueda usar la gráfica. */
-export const tabla = (o) => h`<details class="tabla"><summary>Ver en tabla</summary><div class="desliza"><table><thead><tr><th>Fecha</th>${o.series.filter(s => !s.mudo).map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${o.x.map((x, i) => [x, i]).reverse().slice(0, 120).map(([x, i]) => h`<tr><td>${/^\d{4}-/.test(x) ? fecha(x) : x}</td>${o.series.filter(s => !s.mudo).map(s => h`<td class="n">${s.y[i] == null ? '' : (s.fmt || o.fmt || (y => nf(y, 1)))(s.y[i])}</td>`)}</tr>`)}</tbody></table></div></details>`;
+/* Los mismos números en una tabla, para quien no pueda usar la gráfica. Se escribe al abrirla: cientos de filas ocultas hacían lenta la página. */
+export const tabla = o => {
+  const ss = o.series.filter(s => !s.mudo), f = (s, y) => y == null || (s.tipo === 'barra' && !y) ? '' : (s.fmt || o.fmt || (q => nf(q, 1)))(y), junto = ss.length > 1 && ss.every(s => s.tipo === 'barra');
+  const filas = o.x.map((x, i) => [x, i]).filter(([, i]) => !o.sinAnio || ss.at(-1).y[i] != null).reverse().slice(0, 120);
+  return h`<div class="desliza"><table><thead><tr><th>Fecha</th>${junto ? h`<th class="n">Total</th>` : ''}${ss.map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${filas.map(([x, i]) => h`<tr><td>${o.dia ? o.dia(x) : o.sinAnio ? corta(x) : /^\d{4}-/.test(x) ? fecha(x) : x}</td>${junto ? h`<td class="n"><b>${f(ss[0], ss.reduce((a, s) => a + (s.y[i] || 0), 0))}</b></td>` : ''}${ss.map(s => h`<td class="n">${f(s, s.y[i])}</td>`)}</tr>`)}</tbody></table></div>`;
+};
 
 export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i class="${s.tipo}" style="background:${s.color}"></i>${s.n}</li>`)}</ul>`;
 /* Un día por barra, si caben. Si quedarían como un código de barras, la media de cada semana o de cada mes. */
@@ -77,7 +81,7 @@ export function porTramos(o, ancho) {
   const x = [...T.keys()], media = (y, l) => l.length ? l.reduce((a, i) => a + (y[i] || 0), 0) / l.length : 0;
   return { ...o, x, rotulo: i => mes ? `Media de ${MES[x[i].slice(5, 7) - 1]} ${x[i].slice(0, 4)}` : `Media de la semana del ${corta(x[i])}`, nota: `Cada barra es la media de ${mes ? 'un mes' : 'una semana'}.`, series: o.series.map(s => ({ ...s, y: x.map(k => media(s.y, T.get(k))) })) };
 }
-export function bloque(el, o) { if (o.tramos) o = porTramos(o, el.clientWidth || 600); pon(el, h`${o.series.filter(s => !s.mudo).length > 1 ? leyenda(o.series.filter(s => !s.mudo)) : ''}<div class="graf"></div>${o.nota ? h`<p class="nota">${o.nota}</p>` : ''}${tabla(o)}`); return graf(el.querySelector('.graf'), o) }
+export function bloque(el, o) { if (o.tramos) o = porTramos(o, el.clientWidth || 600); pon(el, h`${o.series.filter(s => !s.mudo).length > 1 ? leyenda(o.series.filter(s => !s.mudo)) : ''}<div class="graf"></div>${o.nota ? h`<p class="nota">${o.nota}</p>` : ''}<details class="tabla"><summary>Ver en tabla</summary><div></div></details>`); el.lastElementChild.addEventListener('toggle', e => pon(e.target.lastElementChild, tabla(o)), { once: true }); return graf(el.querySelector('.graf'), o) }
 
 export const chispa = (ys, c, w = 120, a = 28) => {
   const lo = Math.min(...ys), hi = Math.max(...ys), X = i => 3 + i / Math.max(1, ys.length - 1) * (w - 6), Y = y => a - 4 - (y - lo) / (hi - lo || 1) * (a - 8);

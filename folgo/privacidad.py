@@ -67,6 +67,9 @@ def _vaciar(sentencias):
         c.execute("PRAGMA secure_delete=ON")       # sobrescribe: que no se pueda recuperar del fichero
         for s, *v in sentencias:
             c.execute(s, v)
+
+
+def _compactar():
     with bd.abrir() as c:
         c.isolation_level = None
         c.execute("VACUUM")
@@ -91,7 +94,6 @@ def borrar(que):
     if que == "todo":
         _vaciar([(f"DELETE FROM {t}",) for t in TABLAS.values()]
                 + [("DELETE FROM ajuste WHERE clave NOT IN ('clave','totp','demo')",)])
-        (config.DATOS / "copia.db").unlink(missing_ok=True)
         conexiones.aplicar()
     elif que == "hevy":
         _vaciar([("DELETE FROM fuerza",)])
@@ -103,6 +105,8 @@ def borrar(que):
             bd.guardar("importacion", None)
         if bd.leer("manda") == que:
             bd.guardar("manda", None)              # si no, no se vería ninguna actividad
+    (config.DATOS / "copia.db").unlink(missing_ok=True)
     shutil.rmtree(config.DATOS / "copias", ignore_errors=True)      # ahí seguiría lo que se acaba de borrar
     unir.recalcular()
+    _compactar()                                   # al final: hasta aquí se siguen quitando nombres y rutas
     return next(filter(None, avisos), None)

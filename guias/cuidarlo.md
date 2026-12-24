@@ -9,7 +9,7 @@
 | Quitar el segundo factor si pierdes el móvil | `docker compose exec folgo python -m folgo quitar-codigo` |
 | Ver qué pasa | `docker compose logs folgo` |
 
-Folgo hace una copia al día y guarda las siete últimas. Sin día, `recuperar` dice de cuáles hay. No hace falta parar nada, la contraseña y las conexiones se quedan como están, y lo que había antes se guarda por si acaso.
+Folgo hace una copia al día y guarda las siete últimas. Sin día, `recuperar` dice de cuáles hay. No hace falta parar nada, la contraseña y las conexiones se quedan como están, y lo que había antes se guarda: al acabar te dice cómo deshacerlo. Vale también si la base se ha estropeado y Folgo no arranca; entonces usa `docker compose run --rm folgo recuperar 2026-12-31`, y la contraseña vuelve a ser la de ese día.
 
 Esas copias están en el mismo disco que tus datos: si se rompe, se van con él. Saca una fuera de vez en cuando.
 

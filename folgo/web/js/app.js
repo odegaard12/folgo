@@ -1,20 +1,22 @@
-import { $, $$, api, h, pon, avisar, globo, quieto } from './util.js';
+import { $, $$, api, h, pon, avisar, globo, quieto, queDia, HOY } from './util.js';
 import * as P from './paginas.js';
 import { olvidar } from './graficas.js';
 import { abrir, cambios } from './ficha.js';
 
 const PAG = { hoy: ['Hoy', P.hoy], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
-let actual, pase;
+let actual, pase, parte, debe = false;
 const ir = (p, x) => { pase = x; if (location.hash === '#' + p) pinta(); else location.hash = p };
 async function pinta(queda) {
   if (!P.D) return;   // han tocado el menú antes de que lleguen los datos
   const [p0, id] = location.hash.slice(1).split('/'), p = PAG[p0] ? p0 : 'hoy';
-  olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', queda !== true); setTimeout(() => m.classList.remove('nueva'), 1300); viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
+  if (p === 'datos' && !P.D.porId.has(id)) parte = id;      // con una ficha abierta, el apartado es el que había debajo
+  debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', queda !== true); setTimeout(() => m.classList.remove('nueva'), 1300); viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
   $$('#nav a, #irdatos').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
-  if (!P.D.acts.length && p !== 'datos') { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
+  if (!P.D.acts.length && p !== 'datos' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
   setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);
-  try { await PAG[p][1](m, p === 'tendencias' ? ir : p === 'datos' ? id : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
+  try { await PAG[p][1](m, p === 'tendencias' ? ir : p === 'datos' ? parte : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
+  if (!m.isConnected) return;     // ya estás en otra página: ni se mueve ni se abre nada
   scrollTo(0, queda === true ? y : 0); if (id && p !== 'datos') abrir(id);
 }
 async function recarga() { P.usar(await api('/api/datos')); P.olvidaRutas(); await pinta(true) }
@@ -39,7 +41,13 @@ addEventListener('hashchange', e => {
   const [de, a] = [e.oldURL, e.newURL].map(u => new URL(u).hash.split('/'));
   if (de[0] === a[0] && [de, a].some(x => P.D?.porId.has(x[1]))) return;   // solo se ha abierto o cerrado una ficha
   const q = u => { const t = new URL(u).hash.slice(1) || 'hoy'; return t.startsWith('datos') ? t : t.split('/')[0] }; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL).split('/')[0]) pinta() });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - cargado > 9e5) { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); red(); if (!$('#ficha').open && actual !== 'datos') pinta(true) }).catch(() => { if (!navigator.onLine) return; cargado = 0; $('#red').textContent = 'No se ha podido actualizar: ves datos de antes.'; $('#red').hidden = false; recargar($('#red')) }) } });
-addEventListener('folgo-datos', () => { if (!$('dialog[open]') && actual !== 'datos') recarga() });
+// lo nuevo se pinta cuando no molesta: ni con una ficha abierta, ni escribiendo, ni moviendo el mapa
+const alDia = () => { if (!debe || actual === 'datos' || actual === 'mapa' || $('dialog[open]') || document.activeElement?.matches('input') || P.D.porId.has(location.hash.split('/')[1])) return; pinta(true) };
+$$('dialog').forEach(d => d.addEventListener('close', () => setTimeout(alDia, 300)));      // la dirección tarda un momento en volver
+const refresca = () => { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); red(); debe = true; alDia() }).catch(() => { if (!navigator.onLine) return; cargado = 0; $('#red').textContent = 'No se ha podido actualizar: ves datos de antes.'; $('#red').hidden = false; recargar($('#red')) }) };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (Date.now() - cargado > 9e5 || queDia() !== HOY)) refresca() });
+addEventListener('online', refresca);
+setInterval(() => { if (!document.hidden && queDia() !== HOY && Date.now() - cargado > 6e4) refresca() }, 6e4);      // pasa la medianoche con el panel delante
+addEventListener('folgo-datos', refresca);
 let cargado = Date.now();
 try { P.usar(await api('/api/datos')); if (P.D.demo) $('#cabecera').insertAdjacentHTML('beforebegin', '<aside class="demo">Demostración: todos los datos son inventados</aside>'); await pinta() } catch (e) { avisar(e.message); pon('#contenido', h`<p class="cargando">No se han podido cargar los datos. ${e.message}</p>`); recargar($('.cargando')) }

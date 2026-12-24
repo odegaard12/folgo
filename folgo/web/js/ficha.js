@@ -1,4 +1,4 @@
-import { h, pon, $, $$, api, fecha, corta, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar } from './util.js';
+import { h, pon, $, $$, api, fecha, corta, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar, num } from './util.js';
 import { graf, bloque } from './graficas.js';
 import { Mapa, decodificar, aMundo } from './mapa.js';
 import { D } from './paginas.js';
@@ -8,27 +8,46 @@ const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico'
 let alCambiar = () => { }; export const cambios = f => { alCambiar = f };
 const fic = $('#ficha');
 fic.addEventListener('click', e => { if (e.target === fic) fic.close() });
-const enFicha = () => D?.porId.has(location.hash.split('/')[1]);
+let abierta; const enFicha = () => D?.porId.has(location.hash.split('/')[1]);
 // abrir una ficha deja un paso en el historial: el gesto de volver la cierra en vez de sacarte de la página
 fic.addEventListener('close', () => { if (!enFicha()) return; if (history.state?.ficha) history.back(); else history.replaceState(null, '', location.hash.split('/')[0]) });
-addEventListener('popstate', () => { if (enFicha()) { if (!fic.open) abrir(location.hash.split('/')[1]) } else if (fic.open) fic.close() });
+addEventListener('popstate', () => { if (enFicha()) { if (!fic.open || abierta !== location.hash.split('/')[1]) abrir(location.hash.split('/')[1]) } else if (fic.open) fic.close() });
 
 /* el lienzo no entiende var(): se mezcla a mano entre los dos colores del tema */
 const mezcla = (t, a, b) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((q, i) => Math.round(q + (y[i] - q) * t)).join()})` };
 
 export async function abrir(id) {
-  const a = D.porId.get(id); if (!a) return; const url = location.hash.split('/')[0] + '/' + id; if (fic.open || enFicha()) history.replaceState(history.state, '', url); else history.pushState({ ficha: 1 }, '', url);
-  if (!fic.open) fic.showModal();
+  const a = D.porId.get(id); if (!a) return; const url = (location.hash.split('/')[0] || '#hoy') + '/' + id; if (fic.open || enFicha()) history.replaceState(history.state, '', url); else history.pushState({ ficha: 1 }, '', url);
+  abierta = id; if (!fic.open) fic.showModal();
   const i = D.acts.indexOf(a), pre = D.acts[i - 1], sig = D.acts[i + 1];
   const cif = [['Tiempo', hm(a.m)], a.km && ['Distancia', nf(a.km, 2) + ' km'], ritmo(a) && [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)], a.d && ['Desnivel', nf(a.d) + ' m'], a.p && ['Pulso medio', a.p + ' ppm'], a.x && ['Pulso máximo', a.x + ' ppm'], a.c && ['Calorías', nf(a.c)], a.l && ['Carga', nf(a.l)]].filter(Boolean);
-  const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => `${nf(Math.abs(v / w - 1) * 100)} % ${v > w ? 'más' : 'menos'} ${n === 'tiempo' ? 'larga' : 'intensa'}`).slice(0, 1);
+  const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => { const q = nf(Math.abs(v / w - 1) * 100); return n === 'tiempo' ? `Un ${q} % más ${v > w ? 'larga' : 'corta'} que` : `Con un ${q} % ${v > w ? 'más' : 'menos'} de carga que` }).slice(0, 1), alto = especial(a);
+  const foco = $$('[data-ir]', fic).indexOf(document.activeElement);
   pon(fic, h`<div class="fcab"><div><button class="plano" data-ir="${pre?.id}" ${pre ? '' : h`disabled`} aria-label="Actividad anterior">&lsaquo;<span> Anterior</span></button><button class="plano" data-ir="${sig?.id}" ${sig ? '' : h`disabled`} aria-label="Actividad siguiente"><span>Siguiente </span>&rsaquo;</button></div><div><button class="plano" data-comparte>Compartir</button><button class="plano" data-cierra>Cerrar</button></div></div>
-<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${comp.length ? h`<p class="nota" style="margin-top:18px">Es ${comp[0]} que tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
-  fic.scrollTop = 0;
+<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${alto.length ? h`<p class="alto">${alto.join('. ')}.</p>` : ''}${comp.length ? h`<p class="nota" style="margin-top:${alto.length ? 4 : 18}px">${comp[0]} la media de tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
+  fic.scrollTop = 0; $$('[data-ir]', fic)[foco]?.focus();
   fic.onclick = e => { const b = e.target.closest('[data-ir]'); if (b) return abrir(b.dataset.ir); if (e.target.closest('[data-cierra]')) fic.close(); if (e.target.closest('[data-comparte]')) comparte(a) };
   let d; try { d = await api('/api/actividad/' + encodeURIComponent(id)) } catch (e) { return pon('#det', h`<p class="cargando">${e.message}</p>`) }
   if (!$('[data-ir]', fic) || location.hash.split('/')[1] !== id) return;
   detalle(a, d);
+}
+
+/* Lo que tuvo de especial: una marca o la más larga en mucho tiempo. Si no hay nada, no se dice nada. */
+const DIS = { '400m': '400 m', '1K': 'kilómetro', '1 mile': 'milla', '5K': '5 km', '10K': '10 km', '15K': '15 km', 'Half-Marathon': 'media maratón', Marathon: 'maratón' };
+const UNA = { correr: ['Tu carrera', 'a'], caminar: ['Tu caminata', 'a'], bici: ['Tu salida en bici', 'a'], agua: ['Tu sesión en el agua', 'a'], raqueta: ['Tu partido', 'o'], fuerza: ['Tu sesión de fuerza', 'a'], suave: ['Tu sesión', 'a'] };
+function especial(a) {
+  const o = Object.entries(D.esfuerzos).map(([k, l]) => [k, l.findIndex(q => q[1] === a.id), l]).filter(q => q[1] >= 0 && (q[1] || q[2].length > 1)).reverse().sort((x, y) => x[1] - y[1]).slice(0, 2).map(([k, i, l]) => `Tu ${i ? `${i + 1}.${k === '1 mile' || k === 'Half-Marathon' ? 'ª' : i === 2 ? 'er' : 'º'} ` : ''}mejor ${DIS[k]}, ${reloj(l[i][0])}`);
+  const u = UNA[a.f], f = a.km ? b => b.km : b => b.m, antes = D.acts.filter(b => b.f === a.f && b.t < a.t);
+  if (u && antes.length > 4) { const b = antes.findLast(b => f(b) >= f(a)), d = b && num(a.t) - num(b.t); if (!b) o.unshift(`${u[0]} más larg${u[1]} hasta entonces`); else if (d >= 60 && antes.length - 1 - antes.indexOf(b) >= 4) o.unshift(`${u[0]} más larg${u[1]} desde ${MESL[b.t.slice(5, 7) - 1]}${b.t.slice(0, 4) === a.t.slice(0, 4) ? '' : ' de ' + b.t.slice(0, 4)}`) }
+  return o.slice(0, 2);
+}
+const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/* La primera mitad del tiempo contra la segunda. Con mucha cuesta la comparación engaña: se enseñan las cifras y no se opina. */
+function mitades(a, s) {
+  if (!['correr', 'bici'].includes(a.f) || a.m < 2400 || !s?.heartrate || !s.velocity_smooth || !a.km) return '';
+  const T = s.time.at(-1), q = [0, 1].map(() => [0, 0, 0, 0]); s.time.forEach((t, i) => { const dt = i ? t - s.time[i - 1] : 0, v = s.velocity_smooth[i], g = q[+(t > T / 2)]; if (dt <= 0 || dt > 60 || !(v > .4)) return; g[0] += v * dt; g[1] += dt; if (s.heartrate[i]) { g[2] += s.heartrate[i] * dt; g[3] += dt } });
+  if (q.some(g => g[1] < 600 || g[3] < 600)) return ''; const [x, y] = q.map(g => [g[0] / g[1], g[2] / g[3]]), c = (y[0] / y[1]) / (x[0] / x[1]) - 1;
+  return h`<section><div class="cab"><h3>Primera mitad y segunda</h3>${a.d < 12 * a.km ? h`<span class="gris">${c < -.05 ? `rendiste un ${nf(-c * 100)} % menos por latido` : c > .03 ? 'acabaste mejor que empezaste' : 'aguantaste bien'}</span>` : ''}</div><table><thead><tr><td></td><th class="n">${a.f === 'bici' ? 'Velocidad' : 'Ritmo'}</th><th class="n">Pulso</th></tr></thead><tbody>${[x, y].map(([v, p], i) => h`<tr><td>${i ? 'Segunda' : 'Primera'}</td><td class="n">${a.f === 'bici' ? nf(v * 3.6, 1) + ' km/h' : reloj(1000 / v) + ' /km'}</td><td class="n">${nf(p)} ppm</td></tr>`)}</tbody></table></section>`;
 }
 
 /* 3 series iguales se leen mejor como «3 × 10 · 35 kg» que repetidas */
@@ -42,21 +61,21 @@ function detalle(a, d) {
   const capas = s ? [s.heartrate && ['Pulso', s.heartrate, 'var(--correr)', q => nf(q) + ' ppm'], vel && a.km && [esBici ? 'Velocidad' : 'Ritmo', suav(vel).map(v => esBici ? v * 3.6 : v), 'var(--raqueta)', esBici ? q => nf(q, 1) + ' km/h' : q => q > .4 ? reloj(1000 / q) + ' /km' : 'parado'], s.altitude && ['Altitud', s.altitude, 'var(--caminar)', q => nf(q) + ' m'], s.watts?.some(w => w) && ['Potencia', suav(s.watts), 'var(--fuerza)', q => nf(q) + ' W']].filter(Boolean) : [];
   const mx = D.pulso.max, Z = [['Muy suave', 0, .6], ['Suave', .6, .7], ['Medio', .7, .8], ['Fuerte', .8, .9], ['Máximo', .9, 9]], zt = Z.map(() => 0);
   if (s?.heartrate) s.heartrate.forEach((p, i) => { const dt = i ? s.time[i] - s.time[i - 1] : 0; if (p && dt < 300) zt[Z.findIndex(z => p / mx >= z[1] && p / mx < z[2])] += dt });
-  const zT = suma(zt, x => x), pm = Math.max(...d.parciales.map(p => p[0] / p[1]), 0), pq = d.parciales.filter(p => p[0] > 200);
+  const zT = suma(zt, x => x), pq = d.parciales.filter(p => p[0] > 200), vq = pq.map(p => p[0] / p[1]), pm = Math.max(...vq.filter((_, i) => pq[i][0] > 900 || pq.length < 2)), pn = Math.min(...vq);
   pon('#det', h`${pts ? h`<section><div class="cab"><h3>Ruta</h3>${capas.length && s.latlng ? h`<div class="modos" id="capa">${capas.slice(0, 3).map((c, i) => h`<button data-c="${i}" aria-pressed="${!i}">${c[0]}</button>`)}</div>` : ''}</div><div id="fmapa"></div></section>` : ''}
 ${capas.length ? h`<section>${capas.map((c, i) => h`<div class="cab" style="margin:${i ? 16 : 0}px 0 2px"><h3>${c[0]}</h3></div><div id="c${i}" class="graf"></div>`)}</section>` : d.aviso ? h`<section><p class="nota">${d.aviso}</p></section>` : ''}
 ${d.ejercicios.length ? h`<section><div class="cab"><h3>Ejercicios</h3><span class="gris">${kilos(d.ejercicios)}</span></div><table><tbody>${d.ejercicios.map(([n, s]) => h`<tr><td>${n}</td><td class="n parte">${series(s)}</td></tr>`)}</tbody></table></section>` : ''}
-${d.veces.length ? h`<section><div class="cab"><h3>Esta ruta</h3><span class="gris">${puesto(d.veces, a.id)}</span></div><div id="veces"></div></section>` : ''}
+${d.veces.length ? h`<section><div class="cab"><h3>Esta ruta, en minutos</h3><span class="gris">${puesto(d.veces, a.id)}</span></div><div id="veces"></div></section>` : ''}
 ${zT ? h`<section><div class="cab"><h3>Zonas de pulso</h3><span class="gris">sobre un máximo de ${mx} ppm</span></div><ul class="zonas">${Z.map((z, i) => h`<li><span>${z[0]}</span><div class="barra"><i style="width:${zt[i] / zT * 100}%"></i></div><span>${hm(zt[i])}</span></li>`)}</ul></section>` : ''}
-${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a kilómetro</h3><ul class="zonas">${pq.map((p, i) => h`<li><span>${p[0] > 990 ? i + 1 : nf(i + p[0] / 1000, 1)} <span class="gris">${p[2] ? nf(p[2]) + ' ppm' : ''}</span></span><div class="barra"><i style="width:${p[0] / p[1] / pm * 100}%;background:var(--raqueta)"></i></div><span>${esBici ? nf(p[0] / p[1] * 3.6, 1) + ' km/h' : reloj(p[1] / p[0] * 1000)}</span></li>`)}</ul></section>` : ''}
+${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a kilómetro</h3><ul class="zonas kms">${pq.map((p, i) => h`<li class="${vq[i] === pm ? 'mejor' : ''}"><span>${p[0] > 990 ? i + 1 : nf(i + p[0] / 1000, 1)}</span><div class="barra"><i style="width:${Math.min(100, 15 + (vq[i] - pn) / (pm - pn || 1) * 85)}%;background:var(--raqueta)"></i></div><span>${esBici ? nf(vq[i] * 3.6, 1) + ' km/h' : reloj(1000 / vq[i])}</span><span class="gris">${p[2] ? nf(p[2]) + ' ppm' : ''}</span></li>`)}</ul></section>` : ''}${mitades(a, s)}
 <section><div class="cab"><h3>De dónde sale</h3>${d.origenes.length > 1 ? h`<span class="gris">${d.origenes.length} registros unidos</span>` : ''}</div><div class="desliza"><table><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Km</th><th class="n">Pulso</th><th class="n">Kcal</th></tr></thead><tbody>${d.origenes.map(o => h`<tr><td>${FU[o.fuente] || o.fuente} <span class="gris">${o.aparato || ''}</span>${o.fuente === 'strava' ? h` <a class="strava" target="_blank" rel="noopener" href="https://www.strava.com/activities/${o.id}">View on Strava</a>` : ''}</td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${reloj(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) : ''}</td><td class="n">${o.pulso || ''}</td><td class="n">${o.kcal || ''}</td></tr>`)}</tbody></table></div></section>
-<section><details><summary>Corregir esta actividad</summary><p class="nota" style="margin:8px 0 14px">Solo cambia aquí; en Strava queda como estaba.</p><form class="form"><label>Nombre<input name="nombre" maxlength="200" value="${a.n}"></label><label>Deporte<select name="deporte">${Object.entries({ [a.s]: dep(a.s), ...DEP }).map(([k, n]) => h`<option value="${k}" ${k === a.s ? h`selected` : ''}>${n}</option>`)}</select></label><label>Minutos<input name="min" type="number" min="1" step="1" value="${Math.round(a.m / 60)}" style="width:100px"></label><label>Km<input name="km" type="number" min="0" step="0.01" value="${a.km || ''}" style="width:100px"></label><label>Kcal<input name="kcal" type="number" min="0" value="${a.c || ''}" style="width:100px"></label><button class="boton lleno">Guardar</button><button class="boton rojo" type="button" data-oculta>Ocultar</button></form></details></section>`);
+<section><details><summary>Corregir esta actividad</summary><p class="nota" style="margin:8px 0 14px">Solo cambia aquí; en Strava queda como estaba.</p><form class="form"><label>Nombre<input name="nombre" maxlength="200" value="${a.n}"></label><label>Deporte<select name="deporte">${Object.entries({ [a.s]: dep(a.s), ...DEP }).map(([k, n]) => h`<option value="${k}" ${k === a.s ? h`selected` : ''}>${n}</option>`)}</select></label><label>Minutos<input name="min" type="number" min="1" step="1" value="${Math.round(a.m / 60)}" style="width:100px"></label><label>Km<input name="km" type="number" min="0" step="any" value="${a.km || ''}" style="width:100px"></label><label>Kcal<input name="kcal" type="number" min="0" value="${a.c || ''}" style="width:100px"></label><button class="boton lleno">Guardar</button><button class="boton rojo" type="button" data-oculta>Ocultar</button></form></details></section>`);
   const [fu, fid] = a.o[0], manda = async (c, t) => { try { await api('/api/correccion', { fuente: fu, id: fid, cambios: c }); avisar(t); await alCambiar(); c.oculta ? fic.close() : abrir(a.id) } catch (e) { avisar(e.message) } };
   $('form', fic).onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)), c = {}; if (v.nombre && v.nombre !== a.n) c.nombre = v.nombre; if (v.deporte !== a.s) c.deporte = v.deporte; if (+v.min && +v.min !== Math.round(a.m / 60)) c.seg = v.min * 60; if (+v.km && +v.km !== a.km) c.km = +v.km; if (+v.kcal && +v.kcal !== a.c) c.kcal = +v.kcal; Object.keys(c).length ? manda(c, 'Guardado.') : avisar('No has cambiado nada.') };
   $('[data-oculta]', fic).onclick = () => manda({ oculta: true }, 'Oculta. Puedes recuperarla en Datos.');
   let M; const pinta = i => { const v = capas[i][1], o = v.filter(q => q).slice().sort((x, y) => x - y), lo = o[Math.floor(o.length * .05)], hi = o[Math.floor(o.length * .95)], ca = color('raqueta'), cb = color('correr'); M.rutas[0].tramos = v.map(q => mezcla(Math.max(0, Math.min(1, (q - lo) / (hi - lo || 1))), ca, cb)); M.pinta() };
   if (pts) { M = new Mapa($('#fmapa'), { fijo: true }); M.rutas = [{ f: a.f, pts }]; M.encuadra(M.rutas); if (s?.latlng && capas.length) { pinta(0); $('#capa').onclick = e => { const b = e.target.closest('button'); if (b) { $$('button', b.parentNode).forEach(q => q.setAttribute('aria-pressed', q === b)); pinta(+b.dataset.c) } } } }
-  if (d.veces.length) bloque($('#veces'), { titulo: 'Tiempo en cada vez', alto: 150, x: d.veces.map(v => corta(v[1])), rotulo: i => fecha(d.veces[i][1]), fmt: q => hm(q * 60), eje: q => nf(q) + ' min', alPulsar: i => d.veces[i][0] !== a.id && abrir(d.veces[i][0]),
+  if (d.veces.length) bloque($('#veces'), { titulo: 'Tiempo en cada vez', alto: 150, x: d.veces.map(v => corta(v[1])), rotulo: i => fecha(d.veces[i][1]), fmt: q => hm(q * 60), eje: q => nf(q), alPulsar: i => d.veces[i][0] !== a.id && abrir(d.veces[i][0]),
     series: [{ n: 'Otras veces', color: 'var(--linea2)', tipo: 'barra', y: d.veces.map(v => v[0] === a.id ? 0 : v[2] / 60) }, { n: 'Esta', color: `var(--${a.f})`, tipo: 'barra', y: d.veces.map(v => v[0] === a.id ? v[2] / 60 : 0) }] });
   if (capas.length) {
     const km = s.distance && a.km, fin = km ? s.distance.at(-1) / 1000 : s.time.at(-1) / 60, cadaU = (km ? [.5, 1, 2, 5, 10, 20, 50] : [1, 5, 10, 15, 30, 60]).find(k => fin / k <= 6) || 120;

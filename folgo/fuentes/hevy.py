@@ -28,17 +28,20 @@ def sincronizar(completa=False):
         for w in d.get("workouts", []):
             sesiones.append((w["id"],))
             dia = datetime.fromisoformat(w["start_time"].replace("Z", "+00:00")).astimezone(ZoneInfo(config.ZONA)).date()
+            juntas = {}                        # el mismo ejercicio puede salir dos veces en una sesión
             for e in w["exercises"]:
-                ss = [(s.get("weight_kg") or 0, s.get("reps") or 0, s.get("duration_seconds") or 0)
-                      for s in e["sets"] if s.get("type") != "warmup"]
+                juntas.setdefault(e["title"], []).extend(
+                    (s.get("weight_kg") or 0, s.get("reps") or 0, s.get("duration_seconds") or 0)
+                    for s in e["sets"] if s.get("type") != "warmup")
+            for titulo, ss in juntas.items():
                 if any(map(any, ss)):          # sin peso también cuenta: planchas, isométricos, dominadas
-                    filas.append((w["id"], dia.isoformat(), e["title"], *max(ss)[:2], sum(a * b for a, b, _ in ss),
+                    filas.append((w["id"], dia.isoformat(), titulo, *max(ss)[:2], sum(a * b for a, b, _ in ss),
                                   max(s[2] for s in ss), json.dumps(ss)))
         if not completa or p >= d.get("page_count", 1):
             break
         p += 1
     with bd.abrir() as c:
-        if completa:                           # lo borrado o cambiado en Hevy también cambia aquí
+        if completa and sesiones:              # lo borrado o cambiado en Hevy también cambia aquí
             c.execute("DELETE FROM fuerza")
         else:
             c.executemany("DELETE FROM fuerza WHERE sesion=?", sesiones)

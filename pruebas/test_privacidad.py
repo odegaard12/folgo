@@ -1,5 +1,7 @@
+import contextlib
 import csv
 import io
+import runpy
 import shutil
 import sqlite3
 import unittest
@@ -8,7 +10,7 @@ from unittest import mock
 
 from starlette.testclient import TestClient
 
-from folgo import acceso, app, bd, conexiones, config, privacidad, sincro, unir
+from folgo import acceso, app, bd, conexiones, config, privacidad, sincro, subida, unir
 from folgo.fuentes import SinPermiso, strava
 
 CLAVE = "una-clave-de-prueba"
@@ -83,11 +85,38 @@ class MisDatos(unittest.TestCase):
         bd.recuperar("2026-04-01")
         self.assertEqual((self.cuenta("origen"), self.cuenta("sesion")), (3, 0))
         self.assertEqual((bd.leer("clave"), bd.leer("strava_refresco")), (ahora, "el-de-ahora"))
-        self.assertTrue((config.DATOS / "copias" / "antes-de-recuperar.db").exists())
+        antes, = bd.deshacer()
+        bd.recuperar(antes)
+        self.assertEqual(self.cuenta("origen"), 0, "recuperar se puede deshacer")
+        bd.recuperar("2026-04-01")
+        self.assertEqual(len(bd.deshacer()), 3, "ninguna recuperación pisa lo guardado por la anterior")
         (config.DATOS / "copias" / "folgo-2026-04-01.db").write_bytes(b"SQLite format 3\0" + b"x" * 9000)
         with self.assertRaises((ValueError, sqlite3.DatabaseError)):
             bd.recuperar("2026-04-01")
         self.assertEqual(self.cuenta("origen"), 3, "una copia rota no cambia nada")
+
+    def test_recuperar_con_la_base_rota(self):
+        shutil.rmtree(config.DATOS / "copias", ignore_errors=True)
+        bd.copia_del_dia("2026-04-01")
+        for f in ("-wal", "-shm"):
+            (config.DATOS / f"folgo.db{f}").unlink(missing_ok=True)
+        (config.DATOS / "folgo.db").write_bytes(b"\0" * 9000)
+        with mock.patch("sys.argv", ["folgo", "recuperar", "2026-04-01"]), mock.patch("builtins.print"):
+            runpy.run_module("folgo", run_name="__main__")
+        self.assertEqual(self.cuenta("origen"), 3)
+        self.assertTrue(acceso.clave_bien(CLAVE))
+        self.assertEqual(len(list((config.DATOS / "copias").glob("estropeada-*.db"))), 1, "lo roto se aparta, no se borra")
+
+    def test_una_copia_no_lleva_sesiones(self):
+        with contextlib.closing(sqlite3.connect(bd.copia())) as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM sesion").fetchone()[0], 0)
+        self.assertEqual(self.cuenta("sesion"), 1)
+
+    def test_borrar_todo_se_lleva_lo_que_se_estaba_subiendo(self):
+        i = subida.nueva("salud.zip", 10)["id"]
+        subida.trozo(i, 0, b"PRIVADO")
+        self.assertEqual(self.borrar("todo").status_code, 200)
+        self.assertFalse((config.DATOS / "subida.tmp").exists())
 
     def test_borrar_se_lleva_las_copias(self):
         bd.copia_del_dia("2026-04-01")

@@ -5,8 +5,8 @@ from unittest import mock
 
 from starlette.testclient import TestClient
 
-from folgo import acceso, app, bd, config, unir
-from folgo.fuentes import intervals, strava
+from folgo import acceso, app, bd, config, datos, unir
+from folgo.fuentes import SinPermiso, hevy, intervals, strava
 
 bd.preparar()
 _real = acceso._scrypt
@@ -47,6 +47,24 @@ class Unir(unittest.TestCase):
         c = {("strava", "1"): {"km": 9.5, "deporte": "TrailRun"}}
         self.assertEqual(unir.fundir([f("strava", "1", "10:00:00")], None, c)["km"], 9.5)
         self.assertIsNone(unir.fundir([f("strava", "1", "10:00:00")], None, {("strava", "1"): {"oculta": True}}))
+
+    def test_seguidos_no_es_a_la_vez(self):
+        for fuente in ("archivo", "intervals"):
+            self.assertEqual(self.n(f("strava", "1", "10:00:00", seg=480, km=1.5), f(fuente, "2", "10:09:00", seg=3000)), 2, fuente)
+
+    def test_hecha_en_otro_huso(self):
+        T = 1777600000
+        self.assertEqual(self.n(f("strava", "1", "04:00:00", utc=T), f("archivo", "2", "11:00:20", km=10.1, utc=T + 20)), 1)
+        ida, vuelta = f("strava", "1", "08:00:00", seg=1200, km=5, utc=T), f("archivo", "2", "17:00:40", seg=1215, km=5.05, utc=T + 32440)
+        self.assertEqual(self.n(ida, vuelta), 2, "ir y volver del trabajo son dos")
+        self.assertEqual(self.n(f("strava", "1", "04:00:00"), f("archivo", "2", "11:00:20")), 2, "sin la hora UTC no se adivina")
+
+    def test_corregir_a_mano(self):
+        S, I = ("strava", "1"), ("intervals", "i1")
+        dep = lambda de, a: unir.fundir([f(*S, "10:00:00", de, desnivel=20)], None, {S: {"deporte": a}})
+        self.assertEqual((dep("WeightTraining", "Run")["km"], dep("Run", "Padel")["km"]), (10.0, None))
+        a = unir.fundir([f(*S, "10:00:00"), f(*I, "10:00:00")], None, {I: {"nombre": "Viejo", "km": 9}, S: {"nombre": "Nuevo"}})
+        self.assertEqual((a["nombre"], a["km"]), ("Nuevo", 9), "gana la del registro principal")
 
     def test_hora_desfasada_con_pausas(self):
         self.assertEqual(self.n(f("strava", "1", "18:56:35", "Ride", seg=4781, km=12.78), f("archivo", "2", "19:56:35", "Ride", seg=1500, km=12.68)), 1)
@@ -91,6 +109,114 @@ class Fuentes(unittest.TestCase):
         bd.guardar_origen([strava.fila(a)])
         with bd.abrir() as c:
             self.assertEqual(c.execute("SELECT kcal FROM origen WHERE id='7'").fetchone()[0], 321)
+
+
+class LoQueCambiaFuera(unittest.TestCase):
+    """Lo que se borra o se recorta en la fuente cambia aquí, y lo que falla un rato no borra nada."""
+
+    def setUp(self):
+        with bd.abrir() as c:
+            for t in ("origen", "detalle", "actividad", "fuerza"):
+                c.execute(f"DELETE FROM {t}")
+
+    def ids(self, tabla="origen"):
+        with bd.abrir() as c:
+            return {r[0] for r in c.execute(f"SELECT id FROM {tabla}")}
+
+    def strava(self, paginas, completa=True, detalle=None):
+        def get(tok, ruta, **p):
+            if ruta == "/athlete/activities":
+                return (paginas[p["page"] - 1] if p["page"] <= len(paginas) else []), False
+            raise detalle or RuntimeError("HTTP 404")
+        with mock.patch.object(strava, "token", return_value="t"), mock.patch.object(strava, "_get", get):
+            strava.sincronizar(completa)
+
+    def una(self, i, seg=3600, m=10000):
+        return {"id": i, "start_date_local": f"2026-05-{i:02d}T10:00:00Z", "sport_type": "Run", "moving_time": seg, "distance": m,
+                "average_heartrate": 150}
+
+    def test_una_pagina_corta_no_es_la_ultima(self):
+        self.strava([[self.una(1)], [self.una(2)], [self.una(3)]])
+        self.assertEqual(self.ids(), {"1", "2", "3"})
+
+    def test_recortar_o_borrar_en_strava(self):
+        self.strava([[self.una(1), self.una(2), self.una(3)]])
+        with bd.abrir() as c:
+            c.executemany("INSERT OR REPLACE INTO detalle(fuente,id,resumen,series) VALUES('strava',?,'{}','{}')", [("1",), ("2",), ("3",)])
+        unir.recalcular()
+        self.strava([[self.una(1), self.una(2, 1500, 5000)]], detalle=RuntimeError("HTTP 500"))
+        self.assertEqual((self.ids(), self.ids("detalle")), ({"1", "2"}, {"1"}))
+
+    def test_una_lista_vacia_no_borra_nada(self):
+        self.strava([[self.una(1), self.una(2)]])
+        self.strava([[]])
+        self.assertEqual(self.ids(), {"1", "2"})
+
+    def test_la_ficha_aguanta_un_registro_recien_borrado(self):
+        self.strava([[self.una(1)]])
+        unir.recalcular()
+        i = datos.todo()["acts"][0]["id"]
+        with bd.abrir() as c:
+            c.execute("DELETE FROM origen")
+        self.assertEqual(datos.detalle(i)["origenes"], [])
+
+    def test_recalcular_sin_cambios_no_escribe(self):
+        self.strava([[self.una(1), self.una(2)]])
+        unir.recalcular()
+        with bd.abrir() as c:
+            antes = c.execute("PRAGMA data_version").fetchone()[0]
+            unir.recalcular()
+            self.assertEqual(c.execute("PRAGMA data_version").fetchone()[0], antes)
+
+    def test_recortar_en_intervals(self):
+        bd.guardar_origen([f("intervals", "i1", "10:00:00", km=20.0)])
+        with bd.abrir() as c:
+            c.execute("INSERT OR REPLACE INTO detalle(fuente,id,series) VALUES('intervals','i1','{}')")
+        a = {"id": "i1", "start_date_local": "2026-05-01T10:00:00", "type": "Run", "moving_time": 3600, "distance": 10000}
+        with mock.patch.object(intervals, "_get", lambda ruta, **p: [a] if ruta.endswith("activities") else []):
+            intervals.sincronizar()
+        with bd.abrir() as c:
+            self.assertIsNone(c.execute("SELECT 1 FROM detalle WHERE fuente='intervals' AND id='i1'").fetchone())
+
+    def test_un_fallo_de_strava_no_se_apunta_como_vacio(self):
+        self.strava([[self.una(1)]])
+        unir.recalcular()
+        self.strava([[self.una(1)]], detalle=RuntimeError("HTTP 503"))
+        self.assertEqual(self.ids("detalle"), set())
+        self.strava([[self.una(1)]])
+        self.assertEqual(self.ids("detalle"), {"1"}, "si no existe, sí: para no pedirla más")
+
+    def test_sin_permiso_en_strava(self):
+        for codigo, error in ((400, SinPermiso), (500, RuntimeError)):
+            with mock.patch.object(strava, "pedir", side_effect=RuntimeError(f"HTTP {codigo}")), self.assertRaises(error):
+                strava.token()
+
+    def test_borrar_en_intervals(self):
+        bd.guardar_origen([{**f("intervals", i, "10:00:00"), "inicio": d + "T10:00:00"}
+                           for i, d in (("i0", "2020-01-01"), ("i1", "2026-05-01"), ("i2", "2026-05-02"))])
+        a = {"id": "i1", "start_date_local": "2026-05-01T10:00:00", "type": "Run"}
+        for lista, quedan in (([], {"i0", "i1", "i2"}), ([a], {"i0", "i1"})):
+            with mock.patch.object(intervals, "_get", lambda ruta, lista=lista, **p: lista if ruta.endswith("activities") else []):
+                intervals.sincronizar(True)
+            self.assertEqual(self.ids(), quedan)
+
+    def test_mejor_esfuerzo_reciente(self):
+        hoy = time.time()
+        dia = lambda n: time.strftime("%Y-%m-%dT10:00:00", time.localtime(hoy - n * 86400))
+        bd.guardar_origen([{**f("strava", i, "10:00:00"), "inicio": dia(n)} for i, n in (("r1", 200), ("r2", 30), ("r3", 3))])
+        with bd.abrir() as c:
+            c.executemany("INSERT OR REPLACE INTO detalle(fuente,id,resumen,series) VALUES('strava',?,?,'{}')",
+                          [(i, json.dumps({"esfuerzos": [["5K", 5000, s]], "parciales": []})) for i, s in (("r1", 1200), ("r2", 1300), ("r3", 1350))])
+        unir.recalcular()
+        t = datos.todo()
+        self.assertEqual((t["esfuerzos"]["5K"][0], t["recientes"]["5K"]), ([1200, "strava-r1"], [1300, "strava-r2"]))
+
+    def test_el_mismo_ejercicio_dos_veces(self):
+        e = lambda t, kg, n: {"title": t, "sets": [{"weight_kg": kg, "reps": n, "type": "normal"}]}
+        w = {"id": "s", "start_time": "2026-05-01T10:00:00Z", "exercises": [e("Press", 100, 5), e("Remo", 60, 10), e("Press", 60, 15)]}
+        with mock.patch.object(hevy, "_get", return_value={"workouts": [w], "page_count": 1}):
+            hevy.sincronizar(True)
+        self.assertEqual([x[1:5] for x in datos.todo()["fuerza"]], [["Press", 100, 5, 1400], ["Remo", 60, 10, 600]])
 
 
 class Acceso(unittest.TestCase):
@@ -143,6 +269,12 @@ class Acceso(unittest.TestCase):
             self.assertEqual(self.c.post("/api/ajustes", json={}, headers=h).status_code, 403)
         self.assertEqual(self.c.post("/api/ajustes", content="{}", headers={**self.O, "content-type": "text/plain"}).status_code, 403)
         self.assertEqual(self.c.get("/acceso", headers={"host": "malo.example"}).status_code, 400)
+
+    def test_una_conexion_ipv6_es_una_sola(self):
+        ip = lambda x: app._ip(mock.Mock(headers={}, client=mock.Mock(host=x)))
+        self.assertEqual(ip("2001:db8::1"), ip("2001:db8::ffff:2"))
+        self.assertNotEqual(ip("2001:db8::1"), ip("2001:db8:0:1::1"))
+        self.assertEqual([ip(x) for x in ("192.0.2.7", "::ffff:192.0.2.7", "testclient")], ["192.0.2.7", "192.0.2.7", "testclient"])
 
     def test_limite_de_intentos(self):
         self.assertEqual([self.entrar("mala-mala-mala").status_code for _ in range(6)], [401] * 5 + [429])

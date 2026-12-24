@@ -1,4 +1,5 @@
 """Reconoce cuándo has repetido una ruta."""
+from functools import lru_cache
 from math import cos, hypot, radians
 
 from .deportes import familia
@@ -44,6 +45,11 @@ def _muestra(p, lat):
     return sale
 
 
+@lru_cache(2048)
+def _de(traza, lat):
+    return _muestra(decodificar(traza), lat)
+
+
 def iguales(a, b):
     # ponytail: un bucle empezado en otro punto no se reconoce; haría falta alinear los trazados
     sep = lambda q: sum(hypot(x[0] - y[0], x[1] - y[1]) for x, y in zip(a, q)) / MUESTRAS
@@ -55,10 +61,13 @@ def parecidas(c, a):
     if not a["traza"] or not a["km"]:
         return []
     mia = decodificar(a["traza"])
-    if not mia or not (base := _muestra(mia, mia[0][0])):
+    if not mia:
+        return []
+    lat = round(mia[0][0], 1)          # a esta escala da igual, y lo ya calculado vale para otra ficha
+    if not (base := _de(a["traza"], lat)):
         return []
     filas = c.execute("SELECT id,inicio,deporte,seg,km,pulso,traza FROM actividad WHERE traza IS NOT NULL "
                       "AND km BETWEEN ? AND ? ORDER BY inicio", (a["km"] * .93, a["km"] * 1.07)).fetchall()
     veces = [[r["id"], r["inicio"][:16], r["seg"], r["km"], r["pulso"]] for r in filas
-             if familia(r["deporte"]) == familia(a["deporte"]) and (m := _muestra(decodificar(r["traza"]), mia[0][0])) and iguales(base, m)]
+             if familia(r["deporte"]) == familia(a["deporte"]) and (m := _de(r["traza"], lat)) and iguales(base, m)]
     return veces if len(veces) > 1 else []

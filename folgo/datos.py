@@ -1,6 +1,7 @@
 """Lo que el panel necesita, ya calculado."""
 import json
 from bisect import bisect_right
+from datetime import date, timedelta
 
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
@@ -34,12 +35,14 @@ def todo():
             "SELECT id,json_extract(resumen,'$.esfuerzos') e FROM detalle WHERE fuente='strava' AND e<>'[]'")}
         latidos = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
             "SELECT fuente,id,latidos FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
+        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo')")}
         registros = dict(c.execute("SELECT fuente,COUNT(*) FROM origen GROUP BY fuente").fetchall())
     rep = sorted(b["reposo"] for b in bien if b["reposo"])
     maxs = sorted(a["pulso_max"] for a in filas if a["pulso_max"] and a["pulso_max"] < 215)
     reposo = rep[len(rep) // 2] if rep else 60
     maximo = maxs[int(len(maxs) * 0.99)] if maxs else 185     # el 1 % más alto suele ser un fallo del sensor
-    acts, esfuerzos = [], {}
+    acts, esfuerzos, recientes = [], {}, {}
+    hace90 = (date.today() - timedelta(days=90)).isoformat()
     for a in filas:
         o = json.loads(a["origenes"])
         acts.append({"id": a["id"], "t": a["inicio"][:16], "s": a["deporte"], "f": familia(a["deporte"]),
@@ -53,13 +56,15 @@ def todo():
                 for nombre, _, seg in mejores.get(i, []) if f == "strava" else []:
                     if nombre in MEDIDAS:
                         esfuerzos.setdefault(nombre, []).append([seg, a["id"]])
-    return {"acts": acts, "bienestar": bien, "fuerza": fuerza, "metas": bd.leer("metas", METAS),
+                        if a["inicio"] >= hace90:
+                            recientes[nombre] = min(recientes.get(nombre, [seg, a["id"]]), [seg, a["id"]])
+    return {"acts": acts, "bienestar": bien, "fuerza": fuerza, "metas": aj.get("metas", METAS),
             "esfuerzos": {k: sorted(esfuerzos[k])[:3] for k in MEDIDAS if k in esfuerzos},
-            "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
-            "estado": bd.leer("estado", {}), "registros": registros, "reglas": bd.leer("reglas", []),
-            "manda": bd.leer("manda"), "sueltas": bd.leer("sueltas", []),
+            "recientes": recientes, "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
+            "estado": aj.get("estado", {}), "registros": registros, "reglas": aj.get("reglas", []),
+            "manda": aj.get("manda"), "sueltas": aj.get("sueltas", []),
             "detalles": [revisadas, registros.get("strava", 0)],
-            "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": bd.leer("demo", False)}
+            "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": aj.get("demo", False)}
 
 
 def rutas():
@@ -88,7 +93,8 @@ def detalle(i):
         if not a:
             return None
         origenes = json.loads(a["origenes"])
-        filas = [dict(c.execute("SELECT * FROM origen WHERE fuente=? AND id=?", (f, x)).fetchone()) for f, x in origenes]
+        # la fuente puede haberla borrado hace un momento y estar aún sin recalcular
+        filas = [dict(r) for f, x in origenes if (r := c.execute("SELECT * FROM origen WHERE fuente=? AND id=?", (f, x)).fetchone())]
         guardado = {(f, x): c.execute("SELECT resumen,series FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
                     for f, x in origenes}
         veces = parecidas(c, a)
@@ -118,9 +124,9 @@ def detalle(i):
         except (SinPermiso, RuntimeError, OSError, ValueError):
             aviso = "La fuente no ha dado el detalle de esta actividad."
         if series:
-            with bd.abrir() as c:
-                c.execute("INSERT INTO detalle(fuente,id,series) VALUES(?,?,?) "
-                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series", (f, x, json.dumps(series)))
+            with bd.abrir() as c:                  # si se ha borrado mientras contestaba, no vuelve a entrar
+                c.execute("INSERT INTO detalle(fuente,id,series) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM origen WHERE fuente=? AND id=?) "
+                          "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL", (f, x, json.dumps(series), f, x))
     for o in filas:
         o["traza"] = bool(o["traza"])
     return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios,

@@ -4,8 +4,13 @@ export const $ = (s, en = document) => en.querySelector(s), $$ = (s, en = docume
 class Html { constructor(t) { this.t = t } toString() { return this.t } }
 const esc = v => v == null || v === false ? '' : v instanceof Html ? v.t : Array.isArray(v) ? v.map(esc).join('')
   : String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const h = (s, ...v) => new Html(s.reduce((a, t, i) => a + esc(v[i - 1]) + t));
-export const pon = (el, x) => { (typeof el === 'string' ? $(el) : el).innerHTML = esc(x) };
+const val = (v, antes) => typeof v === 'boolean' && /aria-\w+="$/.test(antes) ? String(v) : esc(v);     // aria-pressed="" no significa «no»
+export const h = (s, ...v) => new Html(s.reduce((a, t, i) => a + val(v[i - 1], s[i - 1]) + t));
+/* al repintar se devuelve el foco al mismo botón: con teclado, si no, habría que volver a empezar */
+export const pon = (el, x) => {
+  el = typeof el === 'string' ? $(el) : el; const f = document.activeElement, q = f !== el && el.contains(f) ? Object.entries(f.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '';
+  el.innerHTML = esc(x); if (q) $(q, el)?.focus({ preventScroll: true });
+};
 
 export async function api(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}).catch(() => { throw new Error('No hay conexión con el servidor.') });
@@ -20,13 +25,14 @@ export const DIA = 864e5, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul'
   SEM = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 export const num = s => Date.UTC(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)) / DIA;
 export const iso = n => new Date(n * DIA).toISOString().slice(0, 10);
-const ya = new Date(globalThis.FOLGO_HOY ?? Date.now());   // la demostración publicada tiene la fecha fija
-export const HOY = `${ya.getFullYear()}-${String(ya.getMonth() + 1).padStart(2, '0')}-${String(ya.getDate()).padStart(2, '0')}`, NHOY = num(HOY);
+/* se vuelve a mirar con cada carga de datos: el panel puede quedarse abierto de un día para otro */
+export const queDia = () => { const d = new Date(globalThis.FOLGO_HOY ?? Date.now()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };   // la demostración publicada tiene la fecha fija
+export let HOY, NHOY; export const ponHoy = () => { HOY = queDia(); NHOY = num(HOY) }; ponHoy();
 export const ds = n => (n + 3) % 7;                       // día de la semana, lunes = 0
 export const lunes = n => n - ds(n);
 export const fecha = s => `${SEM[ds(num(s))]} ${+s.slice(8, 10)} ${MES[s.slice(5, 7) - 1]}${s.slice(0, 4) === HOY.slice(0, 4) ? '' : ' ' + s.slice(0, 4)}`;
 export const corta = s => `${+s.slice(8, 10)} ${MES[s.slice(5, 7) - 1]}`;
-export const relativo = s => { const d = NHOY - num(s); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : d < 7 ? `hace ${d} días` : fecha(s) };
+export const relativo = s => { const d = NHOY - num(s); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : d > 0 && d < 7 ? `hace ${d} días` : fecha(s) };
 
 // --- números
 export const nf = (x, d = 0) => (x ?? 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: 'always' });
@@ -46,9 +52,16 @@ export const dep = s => DEP[s] || s;
 export const color = f => getComputedStyle(document.documentElement).getPropertyValue('--' + f).trim();
 
 export const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-let tA; export const avisar = t => { const a = $('#aviso'); a.textContent = t; a.classList.add('ve'); clearTimeout(tA); tA = setTimeout(() => a.classList.remove('ve'), 4500) };
+/* la ficha se abre por encima de todo: para verse, esto tiene que subir después que ella */
+const sube = e => { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover() }, porEncima = e => { try { sube(e) } catch { /* navegador sin popover: queda debajo, como antes */ } };
+let tA; export const avisar = t => {
+  const a = $('#aviso'), f = $('#ficha[open]'); porEncima(a); a.textContent = t;
+  if (f) { let o = $('.oir', f); if (!o) { o = document.createElement('p'); o.className = 'oir'; o.setAttribute('role', 'alert'); f.append(o) } o.textContent = t }     // fuera de la ficha abierta, un lector de pantalla no oye nada
+  a.classList.add('ve'); clearTimeout(tA); tA = setTimeout(() => a.classList.remove('ve'), 4500);
+};
 export const globo = (e, x) => {
   const g = $('#globo'); if (!x) { g.classList.remove('ve'); return }
+  if (!g.classList.contains('ve')) porEncima(g);
   pon(g, x); g.classList.add('ve');
   const w = g.offsetWidth, a = g.offsetHeight, iz = e.clientX + 16 + w > innerWidth ? e.clientX - w - 16 : e.clientX + 16;
   g.style.transform = `translate(${Math.max(8, iz)}px,${Math.max(8, Math.min(innerHeight - a - 8, e.clientY - a - 14))}px)`;
