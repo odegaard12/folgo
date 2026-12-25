@@ -12,16 +12,16 @@ from . import bd, conexiones, config, unir
 GRUPOS = ("strava", "intervals", "archivo", "hevy", "bienestar")
 TABLAS = {"actividades": "actividad", "registros": "origen", "ejercicios": "fuerza", "sueno_y_cuerpo": "bienestar",
           "correcciones": "correccion", "detalles": "detalle"}
-AJUSTES = ("metas", "reglas", "manda")
+AJUSTES = ("metas", "cita", "reglas", "manda", "equipo")
 LEEME = """Todo lo que Folgo guarda de ti, en CSV (texto separado por comas, UTF-8).
 
 actividades      una fila por entreno, con lo repetido ya unido
 registros        lo que llegó de cada fuente, sin tocar
 ejercicios       series, repeticiones y kilos
 sueno_y_cuerpo   sueño en segundos, pulso en reposo, HRV, pasos y peso por día
-correcciones     lo que cambiaste a mano
+correcciones     lo que cambiaste a mano y tus notas
 detalles         kilómetro a kilómetro y series de pulso, ritmo y altitud (en JSON)
-ajustes.json     objetivos y reglas de deporte
+ajustes.json     objetivos, próxima cita, reglas de deporte y nombres de tu material
 
 La columna «traza» es la ruta en formato «encoded polyline».
 No van la contraseña ni las claves de tus fuentes. Ojo: las rutas pueden enseñar dónde vives.
@@ -101,6 +101,8 @@ def borrar(que):
         _vaciar([("DELETE FROM bienestar",)])
     else:
         _vaciar([(f"DELETE FROM {t} WHERE fuente=?", que) for t in ("origen", "detalle", "correccion")])
+        if que == "strava":
+            bd.guardar("equipo", None)
         if que == "archivo":
             bd.guardar("importacion", None)
         if bd.leer("manda") == que:

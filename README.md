@@ -21,7 +21,8 @@ Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal, en 
 - **Te dice qué te conviene hoy** según tu carga, tu sueño y tu variabilidad.
 - **Une los entrenos repetidos.** Lo mismo grabado por dos relojes o llegado por dos sitios cuenta una vez, aunque tenga la hora mal. Si las fuentes no coinciden, decides tú.
 - **Dibuja tu año en un círculo** que se recorre con el dedo, y lo convierte en seis láminas para compartir sin mapas ni datos de salud.
-- **Guarda cada entreno entero:** ruta coloreada por pulso, ritmo o altitud, zonas, parciales, series de fuerza y las otras veces que hiciste esa misma ruta.
+- **Guarda cada entreno entero:** ruta coloreada por pulso, ritmo o altitud, zonas, parciales, series de fuerza, las otras veces que hiciste esa misma ruta y, si quieres, una nota tuya.
+- **Te cuenta lo que no se ve en una lista:** cómo amaneces después de cada deporte, qué tiempo podrías hacer en tu próxima carrera y cuántos kilómetros llevan tus zapatillas.
 - **Es tuyo.** Un solo dueño, sin cuentas, sin estadísticas y sin código de terceros. Solo lee: nunca cambia nada en tus servicios.
 
 | | |
@@ -60,7 +61,7 @@ No hay que editar ningún fichero. Si Docker está en otro equipo, entra primero
 | Fuente | Qué trae | Qué pide |
 |---|---|---|
 | **intervals.icu** | Entrenos de tu reloj, sueño, HRV, reposo, pasos y peso | Cuenta gratuita |
-| **Strava** | Entrenos, rutas, pulso y mejores marcas | Suscripción de pago |
+| **Strava** | Entrenos, rutas, pulso, mejores marcas y material | Suscripción de pago |
 | **Hevy** | Ejercicios, series, kilos y repeticiones | Hevy Pro |
 | **Archivos** | El zip de Garmin, Strava, Xiaomi, Huawei o Amazfit, y entrenos en FIT, TCX y GPX | Nada |
 

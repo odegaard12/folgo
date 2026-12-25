@@ -1,8 +1,9 @@
 import { h, pon, $, num, iso, NHOY, HOY, MES, FAM, color, hm, fecha, suma, nf, plural } from './util.js';
 
-/* La roda: un año entero en un círculo. Cada radio es un día y su largo, el tiempo de deporte. */
+/* La roda: un año entero en un círculo. Cada radio es un día y su largo, el tiempo de deporte. En enero, hasta la primera
+   actividad, se abre por el año que acaba de terminar. */
 export function roda(el, acts, abrir, alAnio) {
-  let anio = +HOY.slice(0, 4), solo = null, sel = null;
+  let anio = Math.min(HOY.slice(0, 4), acts.at(-1).t.slice(0, 4)), solo = null, sel = null;
   const primero = +acts[0].t.slice(0, 4), porDia = new Map();
   acts.forEach(a => { const n = num(a.t); porDia.has(n) ? porDia.get(n).push(a) : porDia.set(n, [a]) });
   const R0 = 96, R1 = 188, C = 210, orden = Object.keys(FAM);
@@ -11,7 +12,7 @@ export function roda(el, acts, abrir, alAnio) {
   const svg = $('svg', el);
   function pinta(anima) {
     const n0 = num(anio + '-01-01'), N = num(anio + 1 + '-01-01') - n0, G = 2 * Math.PI / N, cols = Object.fromEntries(orden.map(f => [f, color(f)]));
-    $('strong', el).textContent = anio; $('[data-anio]', el).textContent = `Tu ${anio} en imágenes`; $('[data-a="-1"]', el).disabled = anio <= primero; $('[data-a="1"]', el).disabled = anio >= +HOY.slice(0, 4);
+    $('strong', el).textContent = anio; $('[data-anio]', el).textContent = `Tu ${anio} en imágenes`; $('[data-anio]', el).hidden = !acts.some(a => +a.t.slice(0, 4) === anio); $('[data-a="-1"]', el).disabled = anio <= primero; $('[data-a="1"]', el).disabled = anio >= +HOY.slice(0, 4);
     let s = `<circle class="aro" cx="${C}" cy="${C}" r="${R0 - 4}"/>`; const delAnio = [];
     for (let d = 0; d < N; d++) {
       const l = (porDia.get(n0 + d) || []); delAnio.push(...l);

@@ -12,7 +12,7 @@ ESQUEMA = """
 CREATE TABLE IF NOT EXISTS origen(
   fuente TEXT NOT NULL, id TEXT NOT NULL, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT,
   seg INTEGER, total INTEGER, km REAL, desnivel REAL, kcal INTEGER, pulso INTEGER, pulso_max INTEGER,
-  carga REAL, traza TEXT, aparato TEXT, utc INTEGER, PRIMARY KEY(fuente, id));
+  carga REAL, traza TEXT, aparato TEXT, utc INTEGER, equipo TEXT, PRIMARY KEY(fuente, id));
 CREATE INDEX IF NOT EXISTS origen_inicio ON origen(inicio);
 CREATE TABLE IF NOT EXISTS actividad(
   id TEXT PRIMARY KEY, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT, seg INTEGER, km REAL,
@@ -137,6 +137,9 @@ def preparar():
         if "utc" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:       # bases hasta la 1.4
             c.execute("ALTER TABLE origen ADD COLUMN utc INTEGER")
             c.execute("UPDATE origen SET utc=CAST(substr(id,2) AS INTEGER) WHERE fuente='archivo'")
+        if "equipo" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:    # bases hasta la 1.5
+            c.execute("ALTER TABLE origen ADD COLUMN equipo TEXT")
+            c.execute("UPDATE ajuste SET valor=json_remove(valor,'$.strava.completa') WHERE clave='estado'")   # lo rellena una pasada entera
         # sin esto, abrir el panel leía las series enteras (casi toda la base) para llegar a esta columna
         c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos) WHERE latidos IS NOT NULL")
 
@@ -174,7 +177,7 @@ def guardar_bienestar(filas, completa=False):
 
 
 CAMPOS = ("fuente", "id", "inicio", "deporte", "nombre", "seg", "total", "km", "desnivel", "kcal",
-          "pulso", "pulso_max", "carga", "traza", "aparato", "utc")
+          "pulso", "pulso_max", "carga", "traza", "aparato", "utc", "equipo")
 
 
 def recortadas(fuente, filas):
@@ -189,7 +192,8 @@ def guardar_origen(filas):
     """Inserta o actualiza. Un dato que ahora llega vacío no borra el que ya había."""
     # el FIT de un deporte que el reloj no conoce llega como «Workout»: no quita el que ya se sabía por otro fichero
     dep = "CASE WHEN excluded.fuente='archivo' AND excluded.deporte='Workout' THEN deporte ELSE excluded.deporte END"
-    pone = ",".join(f"{k}={dep if k == 'deporte' else f'COALESCE(excluded.{k},{k})'}" for k in CAMPOS[2:])
+    especial = {"deporte": dep, "equipo": "excluded.equipo"}      # si en Strava le quitas las zapatillas, aquí también
+    pone = ",".join(f"{k}={especial.get(k, f'COALESCE(excluded.{k},{k})')}" for k in CAMPOS[2:])
     with abrir() as c:
         c.executemany(
             f"INSERT INTO origen({','.join(CAMPOS)}) VALUES({','.join(':' + k for k in CAMPOS)}) "

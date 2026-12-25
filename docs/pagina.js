@@ -2,11 +2,11 @@ const $ = s => document.querySelector(s), quieto = matchMedia('(prefers-reduced-
 
 // --- las pantallas
 const P = [['Hoy', 'hoy', 'Qué te conviene hacer hoy según tu carga, tu sueño y tu variabilidad. Debajo, la semana, los objetivos y el año.'],
-['Cada entreno', 'ficha', 'La ruta coloreada por pulso, ritmo o altitud, las zonas, los parciales y las otras veces que has hecho ese mismo recorrido.'],
+['Cada entreno', 'ficha', 'La ruta coloreada por pulso, ritmo o altitud, las zonas, los parciales y las otras veces que has hecho ese mismo recorrido. Y tu nota, si quieres.'],
 ['Mapa', 'mapa', 'Todas tus rutas juntas, con vista de calor y una reproducción de cómo fuiste llenando el mapa.'],
 ['Tendencias', 'tendencias', 'Volumen, forma, intensidad y este año contra el anterior. Pulsas una barra y salen sus actividades.'],
-['Cuerpo', 'cuerpo', 'Sueño por fases, HRV con tu rango normal, pulso en reposo, pasos y peso.'],
-['Récords', 'records', 'Tus mejores tiempos por distancia, los hitos y el progreso de cada ejercicio de fuerza.']];
+['Cuerpo', 'cuerpo', 'Sueño por fases, HRV con tu rango normal, pulso en reposo, pasos y peso. Y cómo amaneces después de cada deporte.'],
+['Récords', 'records', 'Tus mejores tiempos por distancia, los hitos, el progreso de cada ejercicio de fuerza y los kilómetros de tus zapatillas.']];
 const T = $('.pestanas'), foto = $('#pantalla'); let puesta = 0;
 const cual = i => (movil.matches ? 'm-' : '') + P[i][1] + '.webp';
 function pone(i, foco) {

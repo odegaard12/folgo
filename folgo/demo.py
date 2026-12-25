@@ -56,6 +56,7 @@ def preparar():
     acceso.poner_clave(CLAVE)
     hoy, dias, filas, detalles, fuerza, bien = date.today(), 720, [], [], [], []
     fondo = fatiga = 20.0
+    ayer = []
     num = 1000
     for k in range(dias, -1, -1):
         d = hoy - timedelta(days=k)
@@ -84,7 +85,8 @@ def preparar():
             base = {"inicio": ini.isoformat(), "deporte": s, "nombre": az.choice(nombre), "seg": seg, "total": seg + 180,
                     "km": km and round(km, 2), "desnivel": km and round(km * {"TrailRun": 34, "Ride": 11}.get(s, 5)),
                     "kcal": round(seg / 60 * pulso / 15), "pulso": pulso, "pulso_max": pulso + az.randint(18, 32)}
-            filas.append({**base, "fuente": "strava", "id": str(num), "traza": pts and codificar(pts), "aparato": "Reloj A"})
+            filas.append({**base, "fuente": "strava", "id": str(num), "traza": pts and codificar(pts), "aparato": "Reloj A",
+                          "equipo": {"Run": "g1" if k > 330 else "g2" if num % 3 else "g3", "TrailRun": "g4", "Ride": "b1", "Padel": "g5"}.get(s)})
             if az.random() < .8:  # el mismo entreno visto por la otra fuente, a veces con la distancia mal
                 mal = 1.24 if km and az.random() < .025 else az.uniform(.99, 1.01)
                 filas.append({**base, "fuente": "intervals", "id": f"i{num}", "carga": carga, "nombre": "Actividad",
@@ -106,9 +108,10 @@ def preparar():
                         fuerza.append((str(num), d.isoformat(), e, peso, 8, peso * 8 * 4, 0, json.dumps([[peso, 8, 0]] * 4)))
         fondo += (carga_dia - fondo) / 42
         fatiga += (carga_dia - fatiga) / 7
-        t = int(az.gauss(7.3, .7) * 3600)
+        t = int((az.gauss(7.3, .7) - (.4 if "Padel" in ayer else 0)) * 3600)
+        extra, ayer = (3 if not ayer else -4 if "Padel" in ayer else 0), hechos
         bien.append((d.isoformat(), t, int(t * .56), int(t * .2), int(t * .24), round(56 - 6 * prog + az.uniform(-2, 2) + fatiga / 30),
-                     round(52 + 14 * prog + az.gauss(0, 6) - fatiga / 12), int(az.uniform(4500, 14000)),
+                     round(52 + 14 * prog + az.gauss(0, 6) - fatiga / 12 + extra), int(az.uniform(4500, 14000)),
                      round(78 - 3.5 * prog + az.uniform(-.4, .4), 1) if d.weekday() == 0 else None, round(fondo, 1), round(fatiga, 1)))
     bd.guardar_origen(filas)
     with bd.abrir() as c:
@@ -117,6 +120,14 @@ def preparar():
         c.executemany("INSERT OR REPLACE INTO fuerza VALUES(?,?,?,?,?,?,?,?)", fuerza)
     ya = int(datetime.now().timestamp())
     bd.guardar("estado", {k: {"bien": ya, "error": None} for k in ("strava", "intervals", "hevy")})
+    bd.guardar("cita", {"nombre": "Media maratón de primavera", "fecha": (hoy + timedelta(days=52)).isoformat(), "km": 21.1, "f": "correr"})
+    bd.guardar("equipo", {"g1": ["Azules de rodar", 741.3, True], "g2": ["Verdes de rodar", 512.6, False], "g3": ["Las rápidas", 236.1, False],
+                          "g4": ["De monte", 388.4, False], "g5": ["De pádel", 0, False], "b1": ["Bici de carretera", 1413.2, False]})
+    with bd.abrir() as c:
+        for s, w in (("Padel", {"animo": 4, "nota": "El mejor partido en semanas. La derecha entraba sola."}),
+                     ("Run", {"animo": 3, "nota": "Piernas algo pesadas al principio; desde el km 4, muy bien."}), ("WeightTraining", {"animo": 2})):
+            i = max((f for f in filas if f["deporte"] == s and f["fuente"] == "strava"), key=lambda f: f["inicio"])["id"]
+            c.execute("INSERT INTO correccion VALUES('strava',?,?)", (i, json.dumps(w, ensure_ascii=False)))
     bd.guardar("demo", True)
     unir.recalcular()
     print(f"\n  Demostración en {config.URL}  ·  contraseña: {CLAVE}\n", flush=True)

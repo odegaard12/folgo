@@ -56,7 +56,7 @@ def fila(a):
             "pulso": round(a.get("average_heartrate") or 0) or None,
             "pulso_max": round(a.get("max_heartrate") or 0) or None,
             "traza": (a.get("map") or {}).get("summary_polyline") or None, "aparato": a.get("device_name"),
-            "utc": utc(a.get("start_date"))}
+            "utc": utc(a.get("start_date")), "equipo": a.get("gear_id") or None}
 
 
 def resumen(d):
@@ -83,9 +83,34 @@ def sincronizar(completa=False):
             c.executemany("DELETE FROM origen WHERE fuente='strava' AND id=?", [(i,) for i in idas])
             fuera += idas
         c.executemany("DELETE FROM detalle WHERE fuente='strava' AND id=?", [(i,) for i in fuera])
+    _equipo(tok, completa)
     _detalles(tok)
     _series_que_faltan(tok)
     return len(vistos)
+
+
+def _equipo(tok, completa):
+    """Nombre y kilómetros de cada zapatilla y cada bici. Lo retirado ya no cambia: se pide una sola vez."""
+    hay = bd.leer("equipo", {})
+    with bd.abrir() as c:
+        usados = [r[0] for r in c.execute("SELECT DISTINCT equipo FROM origen WHERE fuente='strava' AND equipo IS NOT NULL")]
+    faltan = [i for i in usados if i not in hay or (completa and not hay[i][2])]
+    for i in faltan[:POR_CICLO]:
+        try:
+            d, lleno = _get(tok, f"/gear/{i}")
+        except Limite:
+            break
+        except RuntimeError as e:
+            if not str(e).startswith("HTTP 4"):
+                break
+            hay.setdefault(i, ["", 0, True])      # ya no existe: se apunta sin nombre para no volver a pedirlo
+            continue
+        nombre = d.get("name") or f"{d.get('brand_name') or ''} {d.get('model_name') or ''}".strip()
+        hay[i] = [nombre, round((d.get("distance") or 0) / 1000, 1), bool(d.get("retired"))]
+        if lleno:
+            break
+    if faltan:
+        bd.guardar("equipo", hay)
 
 
 def _detalles(tok):

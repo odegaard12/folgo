@@ -35,7 +35,10 @@ def todo():
             "SELECT id,json_extract(resumen,'$.esfuerzos') e FROM detalle WHERE fuente='strava' AND e<>'[]'")}
         latidos = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
             "SELECT fuente,id,latidos FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
-        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo')")}
+        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','equipo')")}
+        equipo = {r[0]: r[1] for r in c.execute("SELECT id,equipo FROM origen WHERE fuente='strava' AND equipo IS NOT NULL")}
+        notas = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
+            "SELECT fuente,id,cambios FROM correccion WHERE json_extract(cambios,'$.nota') IS NOT NULL OR json_extract(cambios,'$.animo') IS NOT NULL")}
         registros = dict(c.execute("SELECT fuente,COUNT(*) FROM origen GROUP BY fuente").fetchall())
     rep = sorted(b["reposo"] for b in bien if b["reposo"])
     maxs = sorted(a["pulso_max"] for a in filas if a["pulso_max"] and a["pulso_max"] < 215)
@@ -51,6 +54,10 @@ def todo():
                      "l": _carga(a, reposo, maximo), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
         if lat := next((latidos[k] for k in map(tuple, o) if k in latidos), None):
             acts[-1]["z"] = _zonas(lat, maximo)
+        if g := next((equipo[i] for f, i in o if f == "strava" and i in equipo), None):
+            acts[-1]["g"] = g
+        if w := next(((x, k) for k, x in enumerate(notas.get(tuple(y)) for y in o) if x), None):    # y en qué registro está, para cambiarla ahí
+            acts[-1]["w"] = [w[0].get("animo", 0), w[0].get("nota", ""), w[1]]
         if familia(a["deporte"]) == "correr":
             for f, i in o:
                 for nombre, _, seg in mejores.get(i, []) if f == "strava" else []:
@@ -62,7 +69,7 @@ def todo():
             "esfuerzos": {k: sorted(esfuerzos[k])[:3] for k in MEDIDAS if k in esfuerzos},
             "recientes": recientes, "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
             "estado": aj.get("estado", {}), "registros": registros, "reglas": aj.get("reglas", []),
-            "manda": aj.get("manda"), "sueltas": aj.get("sueltas", []),
+            "manda": aj.get("manda"), "cita": aj.get("cita"), "equipo": aj.get("equipo", {}), "sueltas": aj.get("sueltas", []),
             "detalles": [revisadas, registros.get("strava", 0)],
             "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": aj.get("demo", False)}
 

@@ -1,5 +1,25 @@
 # Cambios
 
+## 1.6.0 (25/12/2026)
+
+- Material: los kilómetros, las horas y las veces de cada zapatilla y cada bici, con los nombres que tienen en Strava. Pulsa una y verás sus actividades.
+- En cada actividad puedes apuntar cómo te fue y una nota. La nota se ve en la lista, y el buscador también mira en ellas.
+- Cuerpo, «La mañana siguiente»: cómo cambian tu sueño, tu HRV y tu pulso en reposo después de cada deporte, solo cuando la diferencia no parece azar.
+- Hoy, «Tal día como hoy»: lo que hiciste este mismo día otros años.
+- Récords: pulsa un ejercicio de fuerza y verás cómo has ido desde el primer día.
+- En la ficha de fuerza, cada ejercicio frente a la vez anterior, y si es una nueva marca.
+- Próxima cita: apunta una carrera en Datos y Hoy te dice cuánto falta, qué tiempo podrías hacer y si vas largo. Los tres días de antes, el consejo es llegar descansado.
+- Tendencias: en qué semanas de las últimas 12 has cumplido cada objetivo.
+- Descargar en GPX la ruta de cualquier actividad con mapa.
+- Hitos: cuál tienes más cerca y para cuándo, a tu ritmo.
+- Los lunes y martes, Hoy recuerda lo que hiciste la semana pasada. El peso dice cuánto ha cambiado.
+- Una media maratón apuntada como 21,1 km da el mismo tiempo en Hoy y en Récords, y en Objetivos cumplidos 7,46 ya no se lee como 7,5.
+- En enero, hasta tu primera actividad, la rueda sigue enseñando el año que acaba de terminar.
+- Tendencias tarda menos en cambiar de rango o de medida.
+- Las tablas de las gráficas ya no llevan filas vacías.
+- En el teléfono, los ejercicios con series distintas ya no se cortan.
+- El contenedor lleva también un tope de procesos.
+
 ## 1.5.0 (24/12/2026)
 
 - Actividades, por semanas: una fila por semana y una columna por día, con el tiempo, la distancia, la carga y el sueño de cada una.

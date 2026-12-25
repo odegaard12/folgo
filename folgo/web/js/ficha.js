@@ -1,7 +1,7 @@
-import { h, pon, $, $$, api, fecha, corta, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar, num } from './util.js';
+import { h, pon, $, $$, api, fecha, corta, nf, hm, reloj, ritmo, dep, DEP, color, suma, avisar, num, baja } from './util.js';
 import { graf, bloque } from './graficas.js';
 import { Mapa, decodificar, aMundo } from './mapa.js';
-import { D } from './paginas.js';
+import { D, medida, sesiones, equipo } from './paginas.js';
 import { comparteLienzo } from './anio.js';
 
 const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico' };
@@ -24,13 +24,26 @@ export async function abrir(id) {
   const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => { const q = nf(Math.abs(v / w - 1) * 100); return n === 'tiempo' ? `Un ${q} % más ${v > w ? 'larga' : 'corta'} que` : `Con un ${q} % ${v > w ? 'más' : 'menos'} de carga que` }).slice(0, 1), alto = especial(a);
   const foco = $$('[data-ir]', fic).indexOf(document.activeElement);
   pon(fic, h`<div class="fcab"><div><button class="plano" data-ir="${pre?.id}" ${pre ? '' : h`disabled`} aria-label="Actividad anterior">&lsaquo;<span> Anterior</span></button><button class="plano" data-ir="${sig?.id}" ${sig ? '' : h`disabled`} aria-label="Actividad siguiente"><span>Siguiente </span>&rsaquo;</button></div><div><button class="plano" data-comparte>Compartir</button><button class="plano" data-cierra>Cerrar</button></div></div>
-<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${alto.length ? h`<p class="alto">${alto.join('. ')}.</p>` : ''}${comp.length ? h`<p class="nota" style="margin-top:${alto.length ? 4 : 18}px">${comp[0]} la media de tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
-  fic.scrollTop = 0; $$('[data-ir]', fic)[foco]?.focus();
+<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}${equipo(a.g) ? ` · ${equipo(a.g)}` : ''}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${alto.length ? h`<p class="alto">${alto.join('. ')}.</p>` : ''}${comp.length ? h`<p class="nota" style="margin-top:${alto.length ? 4 : 18}px">${comp[0]} la media de tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div id="como"></div><div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
+  como(a); fic.scrollTop = 0; $$('[data-ir]', fic)[foco]?.focus();
   fic.onclick = e => { const b = e.target.closest('[data-ir]'); if (b) return abrir(b.dataset.ir); if (e.target.closest('[data-cierra]')) fic.close(); if (e.target.closest('[data-comparte]')) comparte(a) };
   let d; try { d = await api('/api/actividad/' + encodeURIComponent(id)) } catch (e) { return pon('#det', h`<p class="cargando">${e.message}</p>`) }
   if (!$('[data-ir]', fic) || location.hash.split('/')[1] !== id) return;
   detalle(a, d);
 }
+
+/* Cómo te fue, con tus palabras. Se guarda como una corrección: solo está aquí, y nunca sale en la imagen de compartir. */
+const ANIMO = ['Mal', 'Regular', 'Bien', 'Genial'];
+function como(a, borrador) {
+  const [v, t, k] = a.w || [0, '', 0], el = $('#como', fic), edita = borrador != null, tenia = el.contains(document.activeElement) && document.activeElement.dataset.an;
+  pon(el, h`<div class="como"><span id="comot">¿Cómo te fue?</span><div class="modos" role="group" aria-labelledby="comot">${ANIMO.map((n, i) => h`<button data-an="${i + 1}" aria-pressed="${v === i + 1}">${n}</button>`)}</div>${edita ? '' : h`<button class="plano" data-nota>${t ? 'Cambiar la nota' : 'Añadir una nota'}</button>`}</div>${edita ? h`<form class="form"><label>Nota<textarea name="nota" maxlength="1000" rows="3">${borrador}</textarea></label><button class="boton lleno">Guardar</button><button class="boton" type="button" data-deja>Cancelar</button></form>` : t ? h`<p class="mia">${t}</p>` : ''}`);
+  if (tenia) $(`[data-an="${tenia}"]`, el).focus();
+  const guarda = async (c, w, sigue) => { const [f, id] = a.o[k] || a.o[0]; try { await api('/api/correccion', { fuente: f, id, cambios: c }); a.w = w[0] || w[1] ? [...w, k] : undefined; if ($('#como', fic) === el) { como(a, sigue ? $('textarea', el)?.value : null); if ('nota' in c) $('[data-nota]', el).focus() } dispatchEvent(new Event('folgo-datos')) } catch (e) { avisar(e.message) } };
+  el.onclick = e => { const b = e.target.closest('[data-an]'); if (b) { const n = +b.dataset.an === v ? 0 : +b.dataset.an; return guarda({ animo: n || null }, [n, t], true) } if (e.target.closest('[data-nota]')) { como(a, t); $('textarea', el).focus() } if (e.target.closest('[data-deja]')) { como(a); $('[data-nota]', el).focus() } };
+  if (edita) $('form', el).onsubmit = e => { e.preventDefault(); const n = $('textarea', el).value.trim(); guarda({ nota: n || null }, [v, n]) };
+}
+/* han llegado datos nuevos con la ficha abierta: la nota se pone al día, salvo que se esté escribiendo */
+export const repasa = () => { const a = fic.open && D.porId.get(abierta); if (a && $('#como', fic) && !$('#como form', fic)) como(a) };
 
 /* Lo que tuvo de especial: una marca o la más larga en mucho tiempo. Si no hay nada, no se dice nada. */
 const DIS = { '400m': '400 m', '1K': 'kilómetro', '1 mile': 'milla', '5K': '5 km', '10K': '10 km', '15K': '15 km', 'Half-Marathon': 'media maratón', Marathon: 'maratón' };
@@ -52,6 +65,17 @@ function mitades(a, s) {
 
 /* 3 series iguales se leen mejor como «3 × 10 · 35 kg» que repetidas */
 const series = s => { const t = s.map(([p, r, d]) => `${r || ''}${r && d ? ' en ' : ''}${d ? d + ' s' : ''}${p ? ` · ${nf(p, 1)} kg` : ''}`), o = []; t.forEach(x => o.at(-1)?.[1] === x ? o.at(-1)[0]++ : o.push([1, x])); return o.map(([n, x]) => h`<span class="serie">${n} × ${x}</span>`) };
+/* este ejercicio frente a la vez anterior */
+function frente(n, ss, dia) {
+  const l = sesiones(n), antes = l.filter(q => q[0] < dia); if (!antes.length) return 'primera vez'; const [c, u] = medida(l), ult = antes.at(-1), v = Math.max(...ss.map(s => c === 1 ? s[0] : c === 4 ? s[2] : s[1])), r = Math.max(0, ...ss.filter(s => s[0] === v).map(s => s[1])), dif = v - (ult[c] || 0), mas = q => `${nf(Math.abs(q), 1)} ${u} ${q > 0 ? 'más' : 'menos'}`;
+  const mejor = Math.max(...antes.map(q => q[c] || 0)); if (v > mejor) return `nueva marca, ${mas(v - mejor)}`;
+  return dif ? `${mas(dif)} que el ${corta(ult[0])}` : c === 1 && r !== ult[2] ? `mismo peso, ${Math.abs(r - ult[2])} rep. ${r > ult[2] ? 'más' : 'menos'} que el ${corta(ult[0])}` : `igual que el ${corta(ult[0])}`;
+}
+/* La ruta para llevarla en el reloj o pasársela a alguien. Sin hora ni pulso. */
+function gpx(a, pts, alt) {
+  const n = (a.n || dep(a.s)).replace(/[\x00-\x1f\ufffe\uffff]/g, ' ');
+  baja(new Blob([String(h`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Folgo" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${n}</name><trkseg>${pts.map((p, i) => h`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${alt?.[i] != null ? h`<ele>${alt[i]}</ele>` : ''}</trkpt>`)}</trkseg></trk></gpx>`)], { type: 'application/gpx+xml' }), `${a.t.slice(0, 10)} ${n.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 60)}.gpx`);
+}
 const kilos = e => { const v = suma(e, q => suma(q[1], s => s[0] * s[1])); return v ? `${nf(v)} kg movidos` : '' };
 const puesto = (v, id) => { const o = v.slice().sort((x, y) => x[2] / x[3] - y[2] / y[3]), k = o.findIndex(q => q[0] === id) + 1; return `${v.length} veces; esta es ${k === 1 ? 'la más rápida' : k === v.length ? 'la más lenta' : `la ${k}.ª más rápida`}` };
 
@@ -62,17 +86,18 @@ function detalle(a, d) {
   const mx = D.pulso.max, Z = [['Muy suave', 0, .6], ['Suave', .6, .7], ['Medio', .7, .8], ['Fuerte', .8, .9], ['Máximo', .9, 9]], zt = Z.map(() => 0);
   if (s?.heartrate) s.heartrate.forEach((p, i) => { const dt = i ? s.time[i] - s.time[i - 1] : 0; if (p && dt < 300) zt[Z.findIndex(z => p / mx >= z[1] && p / mx < z[2])] += dt });
   const zT = suma(zt, x => x), pq = d.parciales.filter(p => p[0] > 200), vq = pq.map(p => p[0] / p[1]), pm = Math.max(...vq.filter((_, i) => pq[i][0] > 900 || pq.length < 2)), pn = Math.min(...vq);
-  pon('#det', h`${pts ? h`<section><div class="cab"><h3>Ruta</h3>${capas.length && s.latlng ? h`<div class="modos" id="capa">${capas.slice(0, 3).map((c, i) => h`<button data-c="${i}" aria-pressed="${!i}">${c[0]}</button>`)}</div>` : ''}</div><div id="fmapa"></div></section>` : ''}
+  pon('#det', h`${pts ? h`<section><div class="cab"><h3>Ruta</h3>${capas.length && s.latlng ? h`<div class="modos" id="capa">${capas.slice(0, 3).map((c, i) => h`<button data-c="${i}" aria-pressed="${!i}">${c[0]}</button>`)}</div>` : ''}</div><div id="fmapa"></div><p class="gpx"><button class="boton" data-gpx>Descargar la ruta (GPX)</button><span class="nota">Lleva el recorrido entero, también de dónde sales.</span></p></section>` : ''}
 ${capas.length ? h`<section>${capas.map((c, i) => h`<div class="cab" style="margin:${i ? 16 : 0}px 0 2px"><h3>${c[0]}</h3></div><div id="c${i}" class="graf"></div>`)}</section>` : d.aviso ? h`<section><p class="nota">${d.aviso}</p></section>` : ''}
-${d.ejercicios.length ? h`<section><div class="cab"><h3>Ejercicios</h3><span class="gris">${kilos(d.ejercicios)}</span></div><table><tbody>${d.ejercicios.map(([n, s]) => h`<tr><td>${n}</td><td class="n parte">${series(s)}</td></tr>`)}</tbody></table></section>` : ''}
+${d.ejercicios.length ? h`<section><div class="cab"><h3>Ejercicios</h3><span class="gris">${kilos(d.ejercicios)}</span></div><table class="ejs"><tbody>${d.ejercicios.map(([n, s]) => h`<tr><td>${n}<span class="dif">${frente(n, s, a.t.slice(0, 10))}</span></td><td class="n parte">${series(s)}</td></tr>`)}</tbody></table></section>` : ''}
 ${d.veces.length ? h`<section><div class="cab"><h3>Esta ruta, en minutos</h3><span class="gris">${puesto(d.veces, a.id)}</span></div><div id="veces"></div></section>` : ''}
 ${zT ? h`<section><div class="cab"><h3>Zonas de pulso</h3><span class="gris">sobre un máximo de ${mx} ppm</span></div><ul class="zonas">${Z.map((z, i) => h`<li><span>${z[0]}</span><div class="barra"><i style="width:${zt[i] / zT * 100}%"></i></div><span>${hm(zt[i])}</span></li>`)}</ul></section>` : ''}
 ${pq.length > 1 && a.km ? h`<section><h3 style="margin-bottom:8px">Kilómetro a kilómetro</h3><ul class="zonas kms">${pq.map((p, i) => h`<li class="${vq[i] === pm ? 'mejor' : ''}"><span>${p[0] > 990 ? i + 1 : nf(i + p[0] / 1000, 1)}</span><div class="barra"><i style="width:${Math.min(100, 15 + (vq[i] - pn) / (pm - pn || 1) * 85)}%;background:var(--raqueta)"></i></div><span>${esBici ? nf(vq[i] * 3.6, 1) + ' km/h' : reloj(1000 / vq[i])}</span><span class="gris">${p[2] ? nf(p[2]) + ' ppm' : ''}</span></li>`)}</ul></section>` : ''}${mitades(a, s)}
 <section><div class="cab"><h3>De dónde sale</h3>${d.origenes.length > 1 ? h`<span class="gris">${d.origenes.length} registros unidos</span>` : ''}</div><div class="desliza"><table><thead><tr><th>Fuente</th><th class="n">Inicio</th><th class="n">Tiempo</th><th class="n">Km</th><th class="n">Pulso</th><th class="n">Kcal</th></tr></thead><tbody>${d.origenes.map(o => h`<tr><td>${FU[o.fuente] || o.fuente} <span class="gris">${o.aparato || ''}</span>${o.fuente === 'strava' ? h` <a class="strava" target="_blank" rel="noopener" href="https://www.strava.com/activities/${o.id}">View on Strava</a>` : ''}</td><td class="n">${o.inicio.slice(11, 16)}</td><td class="n">${reloj(o.seg)}</td><td class="n">${o.km ? nf(o.km, 2) : ''}</td><td class="n">${o.pulso || ''}</td><td class="n">${o.kcal || ''}</td></tr>`)}</tbody></table></div></section>
 <section><details><summary>Corregir esta actividad</summary><p class="nota" style="margin:8px 0 14px">Solo cambia aquí; en Strava queda como estaba.</p><form class="form"><label>Nombre<input name="nombre" maxlength="200" value="${a.n}"></label><label>Deporte<select name="deporte">${Object.entries({ [a.s]: dep(a.s), ...DEP }).map(([k, n]) => h`<option value="${k}" ${k === a.s ? h`selected` : ''}>${n}</option>`)}</select></label><label>Minutos<input name="min" type="number" min="1" step="1" value="${Math.round(a.m / 60)}" style="width:100px"></label><label>Km<input name="km" type="number" min="0" step="any" value="${a.km || ''}" style="width:100px"></label><label>Kcal<input name="kcal" type="number" min="0" value="${a.c || ''}" style="width:100px"></label><button class="boton lleno">Guardar</button><button class="boton rojo" type="button" data-oculta>Ocultar</button></form></details></section>`);
   const [fu, fid] = a.o[0], manda = async (c, t) => { try { await api('/api/correccion', { fuente: fu, id: fid, cambios: c }); avisar(t); await alCambiar(); c.oculta ? fic.close() : abrir(a.id) } catch (e) { avisar(e.message) } };
-  $('form', fic).onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)), c = {}; if (v.nombre && v.nombre !== a.n) c.nombre = v.nombre; if (v.deporte !== a.s) c.deporte = v.deporte; if (+v.min && +v.min !== Math.round(a.m / 60)) c.seg = v.min * 60; if (+v.km && +v.km !== a.km) c.km = +v.km; if (+v.kcal && +v.kcal !== a.c) c.kcal = +v.kcal; Object.keys(c).length ? manda(c, 'Guardado.') : avisar('No has cambiado nada.') };
+  $('#det form').onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)), c = {}; if (v.nombre && v.nombre !== a.n) c.nombre = v.nombre; if (v.deporte !== a.s) c.deporte = v.deporte; if (+v.min && +v.min !== Math.round(a.m / 60)) c.seg = v.min * 60; if (+v.km && +v.km !== a.km) c.km = +v.km; if (+v.kcal && +v.kcal !== a.c) c.kcal = +v.kcal; Object.keys(c).length ? manda(c, 'Guardado.') : avisar('No has cambiado nada.') };
   $('[data-oculta]', fic).onclick = () => manda({ oculta: true }, 'Oculta. Puedes recuperarla en Datos.');
+  if (pts) $('[data-gpx]', fic).onclick = () => gpx(a, s?.latlng?.length > 1 ? s.latlng : decodificar(d.traza), s?.latlng?.length > 1 && s.altitude);
   let M; const pinta = i => { const v = capas[i][1], o = v.filter(q => q).slice().sort((x, y) => x - y), lo = o[Math.floor(o.length * .05)], hi = o[Math.floor(o.length * .95)], ca = color('raqueta'), cb = color('correr'); M.rutas[0].tramos = v.map(q => mezcla(Math.max(0, Math.min(1, (q - lo) / (hi - lo || 1))), ca, cb)); M.pinta() };
   if (pts) { M = new Mapa($('#fmapa'), { fijo: true }); M.rutas = [{ f: a.f, pts }]; M.encuadra(M.rutas); if (s?.latlng && capas.length) { pinta(0); $('#capa').onclick = e => { const b = e.target.closest('button'); if (b) { $$('button', b.parentNode).forEach(q => q.setAttribute('aria-pressed', q === b)); pinta(+b.dataset.c) } } } }
   if (d.veces.length) bloque($('#veces'), { titulo: 'Tiempo en cada vez', alto: 150, x: d.veces.map(v => corta(v[1])), rotulo: i => fecha(d.veces[i][1]), fmt: q => hm(q * 60), eje: q => nf(q), alPulsar: i => d.veces[i][0] !== a.id && abrir(d.veces[i][0]),

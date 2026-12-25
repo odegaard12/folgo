@@ -1,7 +1,7 @@
 import { $, $$, api, h, pon, avisar, globo, quieto, queDia, HOY } from './util.js';
 import * as P from './paginas.js';
 import { olvidar } from './graficas.js';
-import { abrir, cambios } from './ficha.js';
+import { abrir, cambios, repasa } from './ficha.js';
 
 const PAG = { hoy: ['Hoy', P.hoy], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
 let actual, pase, parte, debe = false;
@@ -44,7 +44,7 @@ addEventListener('hashchange', e => {
 // lo nuevo se pinta cuando no molesta: ni con una ficha abierta, ni escribiendo, ni moviendo el mapa
 const alDia = () => { if (!debe || actual === 'datos' || actual === 'mapa' || $('dialog[open]') || document.activeElement?.matches('input') || P.D.porId.has(location.hash.split('/')[1])) return; pinta(true) };
 $$('dialog').forEach(d => d.addEventListener('close', () => setTimeout(alDia, 300)));      // la dirección tarda un momento en volver
-const refresca = () => { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); red(); debe = true; alDia() }).catch(() => { if (!navigator.onLine) return; cargado = 0; $('#red').textContent = 'No se ha podido actualizar: ves datos de antes.'; $('#red').hidden = false; recargar($('#red')) }) };
+const refresca = () => { cargado = Date.now(); api('/api/datos').then(d => { P.usar(d); P.olvidaRutas(); red(); repasa(); debe = true; alDia() }).catch(() => { if (!navigator.onLine) return; cargado = 0; $('#red').textContent = 'No se ha podido actualizar: ves datos de antes.'; $('#red').hidden = false; recargar($('#red')) }) };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (Date.now() - cargado > 9e5 || queDia() !== HOY)) refresca() });
 addEventListener('online', refresca);
 setInterval(() => { if (!document.hidden && queDia() !== HOY && Date.now() - cargado > 6e4) refresca() }, 6e4);      // pasa la medianoche con el panel delante

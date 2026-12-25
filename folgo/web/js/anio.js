@@ -1,4 +1,4 @@
-import { h, pon, $, num, iso, ds, MES, FAM, dep, color, suma, nf, hm, corta, HOY, quieto, avisar, lunes } from './util.js';
+import { h, pon, $, num, iso, ds, MES, FAM, dep, color, suma, nf, hm, corta, HOY, quieto, avisar, lunes, baja } from './util.js';
 
 /* El año en imágenes de 1080 × 1920. Lo que se ve es lo que se comparte: ni mapas, ni pulso, ni peso, ni sueño. */
 const F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', T = '#f1f2f3', A = '#a0a5ab', L = '#2a2e32', dia = $('#anio');
@@ -85,5 +85,5 @@ export async function verAnio(D, anio, pide) {
 addEventListener('popstate', () => { if (!history.state?.anio) $('#anio').close() });
 export const comparteLienzo = (c, nombre) => c.toBlob(async b => {
   const f = new File([b], nombre, { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => { });
-  const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+  baja(b, nombre);
 });

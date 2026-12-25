@@ -5,7 +5,7 @@ from unittest import mock
 
 from starlette.testclient import TestClient
 
-from folgo import acceso, app, bd, config, datos, unir
+from folgo import acceso, app, bd, cambios, config, datos, unir
 from folgo.fuentes import SinPermiso, hevy, intervals, strava
 
 bd.preparar()
@@ -18,6 +18,25 @@ def f(fuente, i, inicio, dep="Run", seg=3600, km=10.0, **k):
     return {"fuente": fuente, "id": i, "inicio": "2026-05-01T" + inicio, "deporte": dep, "nombre": k.pop("nombre", None),
             "seg": seg, "total": seg, "km": km, "desnivel": None, "kcal": None, "pulso": None, "pulso_max": None,
             "carga": None, "traza": None, "aparato": None, **k}
+
+
+class Cita(unittest.TestCase):
+    BIEN = {"nombre": " Media ", "fecha": "2027-02-14", "km": 21.1, "f": "correr"}
+
+    def test_se_guarda_limpia_y_se_quita(self):
+        cambios.ajustar({"cita": {**self.BIEN, "sobra": 1}})
+        self.assertEqual(datos.todo()["cita"], {**self.BIEN, "nombre": "Media"})
+        cambios.ajustar({"cita": None})
+        self.assertIsNone(datos.todo()["cita"])
+
+    def test_no_entra_nada_raro(self):
+        for mal in ({"nombre": " "}, {"nombre": "x" * 81}, {"nombre": 3}, {"fecha": "ayer"}, {"fecha": None}, {"km": -1}, {"km": True},
+                    {"km": float("nan")}, {"km": "21"}, {"f": "<b>"}, {"f": ["correr"]}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"cita": {**self.BIEN, **mal}})
+        for mal in ("hola", [1], 5):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"cita": mal})
 
 
 class Unir(unittest.TestCase):
@@ -146,6 +165,53 @@ class LoQueCambiaFuera(unittest.TestCase):
         unir.recalcular()
         self.strava([[self.una(1), self.una(2, 1500, 5000)]], detalle=RuntimeError("HTTP 500"))
         self.assertEqual((self.ids(), self.ids("detalle")), ({"1", "2"}, {"1"}))
+
+    def test_material(self):
+        """El nombre se pide una vez, lo retirado no se repite y quitarlo en Strava lo quita aquí."""
+        self.addCleanup(bd.guardar, "equipo", None)
+        pedido, lista = [], [{**self.una(1), "gear_id": "g1"}, {**self.una(2), "gear_id": "b2"}, {**self.una(3), "gear_id": "g3"}]
+
+        def get(tok, ruta, **p):
+            if ruta == "/athlete/activities":
+                return (lista if p["page"] == 1 else []), False
+            if ruta.startswith("/gear/"):
+                pedido.append(ruta[6:])
+                if ruta.endswith("g3"):
+                    raise RuntimeError("HTTP 404")
+                return {"name": "Verdes" if ruta.endswith("g1") else None, "brand_name": "Marca", "model_name": "X", "distance": 512340,
+                        "retired": ruta.endswith("b2")}, False
+            raise RuntimeError("HTTP 500")
+        with mock.patch.object(strava, "token", return_value="t"), mock.patch.object(strava, "_get", get):
+            strava.sincronizar(True)
+            self.assertEqual(sorted(pedido), ["b2", "g1", "g3"])
+            self.assertEqual(bd.leer("equipo"), {"g1": ["Verdes", 512.3, False], "b2": ["Marca X", 512.3, True], "g3": ["", 0, True]})
+            pedido.clear()
+            strava.sincronizar(False)
+            self.assertEqual(pedido, [], "cada ciclo no gasta consultas")
+            lista[0]["gear_id"] = None
+            unir.recalcular()
+            self.assertEqual([a.get("g") for a in datos.todo()["acts"]], ["g1", "b2", "g3"])
+            strava.sincronizar(True)
+        self.assertEqual([a.get("g") for a in datos.todo()["acts"]], [None, "b2", "g3"])
+
+    def test_notas(self):
+        """La nota sigue a la actividad aunque otro registro pase a ser el principal, y no cambia ninguna cifra."""
+        with bd.abrir() as c:
+            c.execute("DELETE FROM correccion")
+        self.addCleanup(lambda: cambios.corregir({"fuente": "intervals", "id": "9", "cambios": {"nota": None, "animo": None}}))
+        bd.guardar_origen([f("intervals", "9", "10:00:00")])
+        manda = lambda **c: cambios.corregir({"fuente": "intervals", "id": "9", "cambios": c})
+        manda(nota="  Piernas pesadas  ", animo=3)
+        self.assertEqual(datos.todo()["acts"][0]["w"], [3, "Piernas pesadas", 0])
+        bd.guardar_origen([f("strava", "8", "10:00:05")])
+        unir.recalcular()
+        a = datos.todo()["acts"]
+        self.assertEqual((len(a), a[0]["id"], a[0]["w"]), (1, "strava-8", [3, "Piernas pesadas", 1]))
+        for mal in ({"animo": 5}, {"animo": True}, {"animo": 2.5}, {"nota": "   "}, {"nota": "x" * 1001}, {"nota": 7}):
+            with self.assertRaises(cambios.Fallo):
+                manda(**mal)
+        manda(nota=None, animo=None)
+        self.assertNotIn("w", datos.todo()["acts"][0])
 
     def test_una_lista_vacia_no_borra_nada(self):
         self.strava([[self.una(1), self.una(2)]])

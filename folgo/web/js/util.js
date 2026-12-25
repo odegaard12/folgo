@@ -35,7 +35,8 @@ export const corta = s => `${+s.slice(8, 10)} ${MES[s.slice(5, 7) - 1]}`;
 export const relativo = s => { const d = NHOY - num(s); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : d > 0 && d < 7 ? `hace ${d} días` : fecha(s) };
 
 // --- números
-export const nf = (x, d = 0) => (x ?? 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: 'always' });
+const FN = [];      // uno por número de decimales: crear el formateador en cada cifra costaba más que dibujar las gráficas
+export const nf = (x, d = 0) => (FN[d] ||= new Intl.NumberFormat('es-ES', { maximumFractionDigits: d, useGrouping: 'always' })).format(x ?? 0);
 export const hm = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` };
 export const reloj = s => { s = Math.round(s); const H = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return H ? `${H}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}` };
 export const suma = (l, f) => l.reduce((a, x) => a + f(x), 0), media = l => l.length ? suma(l, x => x) / l.length : 0;
@@ -66,6 +67,7 @@ export const globo = (e, x) => {
   const w = g.offsetWidth, a = g.offsetHeight, iz = e.clientX + 16 + w > innerWidth ? e.clientX - w - 16 : e.clientX + 16;
   g.style.transform = `translate(${Math.max(8, iz)}px,${Math.max(8, Math.min(innerHeight - a - 8, e.clientY - a - 14))}px)`;
 };
+export const baja = (b, nombre) => { const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000) };
 export const guardado = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 export const recordar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 export const plural = (n, a, b) => `${nf(n)} ${n === 1 ? a : b}`;

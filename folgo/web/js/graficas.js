@@ -68,7 +68,7 @@ export function graf(el, o) {
 /* Los mismos números en una tabla, para quien no pueda usar la gráfica. Se escribe al abrirla: cientos de filas ocultas hacían lenta la página. */
 export const tabla = o => {
   const ss = o.series.filter(s => !s.mudo), f = (s, y) => y == null || (s.tipo === 'barra' && !y) ? '' : (s.fmt || o.fmt || (q => nf(q, 1)))(y), junto = ss.length > 1 && ss.every(s => s.tipo === 'barra');
-  const filas = o.x.map((x, i) => [x, i]).filter(([, i]) => !o.sinAnio || ss.at(-1).y[i] != null).reverse().slice(0, 120);
+  const filas = o.x.map((x, i) => [x, i]).filter(([, i]) => o.sinAnio ? ss.at(-1).y[i] != null : ss.some(s => s.y[i] != null)).reverse().slice(0, 120);
   return h`<div class="desliza"><table><thead><tr><th>Fecha</th>${junto ? h`<th class="n">Total</th>` : ''}${ss.map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${filas.map(([x, i]) => h`<tr><td>${o.dia ? o.dia(x) : o.sinAnio ? corta(x) : /^\d{4}-/.test(x) ? fecha(x) : x}</td>${junto ? h`<td class="n"><b>${f(ss[0], ss.reduce((a, s) => a + (s.y[i] || 0), 0))}</b></td>` : ''}${ss.map(s => h`<td class="n">${f(s, s.y[i])}</td>`)}</tr>`)}</tbody></table></div>`;
 };
 

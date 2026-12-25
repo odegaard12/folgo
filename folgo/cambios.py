@@ -1,8 +1,10 @@
 """Lo que se cambia a mano desde el panel, comprobado antes de guardarlo."""
 import json
 import re
+from datetime import date
 
 from . import bd, datos, unir
+from .deportes import FAMILIA
 
 
 class Fallo(Exception):
@@ -26,6 +28,10 @@ def corregir(d):
         elif k == "nombre" and isinstance(v, str) and 0 < len(v) <= 200:
             limpio[k] = v
         elif k == "deporte" and isinstance(v, str) and re.fullmatch(r"[A-Za-z]{2,40}", v):
+            limpio[k] = v
+        elif k == "nota" and isinstance(v, str) and 0 < len(v.strip()) <= 1000:
+            limpio[k] = v.strip()
+        elif k == "animo" and type(v) is int and 1 <= v <= 4:
             limpio[k] = v
         else:
             raise Fallo(400, f"Valor no válido en {str(k)[:20]}")
@@ -58,7 +64,24 @@ def _reglas(rs):
     return limpias
 
 
+def _cita(x):
+    """La próxima carrera o partido: nombre, día, deporte y, si se sabe, los kilómetros."""
+    mal = Fallo(400, "Revisa el nombre, la fecha y los kilómetros")
+    if not isinstance(x, dict) or not isinstance(x.get("nombre"), str) or not 0 < len(x["nombre"].strip()) <= 80:
+        raise mal
+    km = x.get("km") or 0
+    if isinstance(km, bool) or not isinstance(km, (int, float)) or not 0 <= km <= 2000 or x.get("f") not in [*FAMILIA.values(), "otros"]:
+        raise mal
+    try:
+        dia = date.fromisoformat(x["fecha"])
+    except (KeyError, TypeError, ValueError):
+        raise mal from None
+    return {"nombre": x["nombre"].strip(), "fecha": dia.isoformat(), "km": km, "f": x["f"]}
+
+
 def ajustar(d):
+    if "cita" in d:
+        bd.guardar("cita", d["cita"] and _cita(d["cita"]))
     if "metas" in d:
         m = d["metas"]
         if not isinstance(m, dict) or not all(k in datos.METAS and isinstance(v, (int, float)) and 0 <= v <= 10000
