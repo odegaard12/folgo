@@ -127,7 +127,7 @@ td.parte{white-space:normal}.serie{white-space:nowrap}.serie+.serie::before{cont
 .nota,.cab p,.lema{text-wrap:pretty}.cab:has(h1)+.cab,.cab:has(h1)+.dos{margin-top:32px}
 .leyenda i.linea,.leyenda i.area{width:15px;height:3px;border-radius:2px}.leyenda i.punto{width:6px;height:6px;opacity:.6}
 .fuentes>li:has(>.acc:empty)>div:first-child{grid-column:1/-1}.fuentes .acc:empty{display:none}
-@media(min-width:901px){.roda .chips{margin-inline:-28px}.roda .chips button{padding:0 11px}.fuentes>li:has(>.acc:empty)>div:first-child{grid-column:auto}
+@media(min-width:901px){.fuentes .acc:empty{display:flex}.roda .chips{margin-inline:-28px}.roda .chips button{padding:0 11px}.fuentes>li:has(>.acc:empty)>div:first-child{grid-column:auto}
 .desliza:has(>.larga){overflow:visible}.larga th{position:sticky;top:64px;z-index:1;background:var(--fondo);border-bottom:0;box-shadow:inset 0 -1px var(--linea2)}}
 @media(max-width:900px){.larga .km{padding-right:0}.dos table:not(.larga) td{height:57px}}
 @media(max-width:560px){.cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}.cifras dd{font-size:clamp(17px,5.4vw,23px);white-space:nowrap}

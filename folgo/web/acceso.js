@@ -11,6 +11,8 @@ if (e) $('#error').textContent = e === 'github' ? 'Esa cuenta de GitHub no tiene
 if (matchMedia('(pointer:fine)').matches) $(o.estrenar ? '#inicial' : '#clave').focus();   // en el móvil taparía media pantalla con el teclado
 const tapa = (b, ver) => { b.previousElementSibling.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Ver'; b.setAttribute('aria-pressed', ver) };
 document.querySelectorAll('.ver button').forEach(b => b.onclick = () => { tapa(b, b.previousElementSibling.type === 'password'); b.previousElementSibling.focus() });
+// lo pegado llega a veces con un espacio de más: se quita a la vista, no solo al enviar
+addEventListener('input', e => { if (e.inputType === 'insertFromPaste' && e.target.matches('input') && e.target.value !== e.target.value.trim()) e.target.value = e.target.value.trim() });
 const envia = (form, ruta, datos, alFallar) => form.onsubmit = async ev => {
   ev.preventDefault(); const b = form.querySelector('[type=submit]'), er = form.querySelector('.error'); tapa(form.querySelector('.ver button'), false); b.disabled = true; er.textContent = '';
   try {

@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.7.5 (27/12/2026)
+
+- El espacio que se cuela al pegar la contraseña, una clave o el código desaparece de la casilla al momento.
+- Datos: las fuentes quedan alineadas en ordenador y las reglas de deporte se leen sin símbolos.
+
 ## 1.7.4 (26/12/2026)
 
 - Si al pegar la contraseña se cuela un espacio delante o detrás, Folgo la acepta igual: al entrar, al ponerla por primera vez y donde la vuelve a pedir.
