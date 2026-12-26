@@ -452,6 +452,12 @@ class Novedades11(unittest.TestCase):
         a = next(x for x in datos.todo()["acts"] if x["id"] == "strava-1")
         self.assertEqual(a["z"], [60, 0, 0, 60, 10], "la pausa de 880 s no cuenta")
         self.assertEqual([v[0] for v in datos.detalle("strava-1")["veces"]], ["strava-1", "strava-2"], "ida y vuelta, no la otra")
+        self.assertEqual(datos.repetidas(), [], "dos veces aún no es costumbre")
+        bd.guardar_origen([f("strava", "4", "20:00:00", traza=codificar(ida))])
+        unir.recalcular()
+        (i, _, ids), = datos.repetidas()
+        self.assertEqual((i, ids), ("strava-4", [v[0] for v in datos.detalle("strava-4")["veces"]]), "cuenta lo mismo que la ficha")
+        self.assertEqual(len(ids), 3)
 
     def test_strava_pide_solo_las_series_que_faltan(self):
         bd.guardar_origen([f("strava", "1", "08:00:00", pulso=150), f("strava", "2", "12:00:00", pulso=150), f("strava", "3", "16:00:00")])

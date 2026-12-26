@@ -94,11 +94,13 @@ section table:last-child tr:last-child td,section>.fuentes:last-child>li:last-ch
 #privacidad details .nota{padding-bottom:12px}#privacidad h3{margin-top:28px}
 .strava{font-weight:700;color:#fc5200;text-underline-offset:3px;white-space:nowrap}[data-tema=claro] .strava{color:var(--tinta)}
 #irdatos{display:none;align-items:center;text-decoration:none}
+/* rutas habituales */
+.hab small{display:block;font-size:13px;color:var(--apagado)}.hab svg{flex:none}.hab .nom{gap:12px;text-align:left}
 /* teléfono: seis secciones abajo y Datos arriba, cifras legibles y dedos con sitio */
 @media(max-width:900px){#nav a[href="#datos"]{display:none}#irdatos{display:inline-flex}#irdatos[aria-current]{color:var(--tinta);font-weight:600}#nav a{font-size:11.5px}#pie{gap:0}
 .form label input,.form label select{font-size:16px;min-height:44px}.boton{min-height:44px}th button{min-height:40px}summary{padding:12px 0}
 .roda text{font-size:17px}.calorh{font-size:11px;grid-template-columns:28px repeat(18,minmax(0,1fr))}.osm{font-size:12px;padding:5px 9px}.semana span{font-size:12.5px}}
-@media(max-width:560px){.fcab span{display:none}.fcab [data-ir]{min-width:44px;font-size:24px;line-height:1}.fcab{padding-block:7px}
+@media(max-width:560px){.hab th:nth-child(4),.hab td:nth-child(4){display:none}.fcab span{display:none}.fcab [data-ir]{min-width:44px;font-size:24px;line-height:1}.fcab{padding-block:7px}
 .metas li,.zonas li{grid-template-columns:1fr auto;gap:7px 14px}.metas .barra,.zonas .barra{grid-row:2;grid-column:1/-1}.metas{gap:18px}.zonas li{padding:8px 0}
 .fz th:nth-child(3),.fz td:nth-child(3),.fz th:nth-child(4),.fz td:nth-child(4){display:none}.fz .chispa{width:72px}.fz th{white-space:normal}.esf th:nth-child(3),.esf td:nth-child(3){display:none}
 .kms li{grid-template-columns:26px 1fr 62px 62px;gap:10px;padding:5px 0}.kms .barra{grid-row:auto;grid-column:auto}

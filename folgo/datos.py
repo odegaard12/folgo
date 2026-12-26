@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
 from .fuentes import Limite, SinPermiso, intervals, reducir, strava
-from .rutas import parecidas
+from .rutas import habituales, parecidas
 
 METAS = {"horas": 6, "dias": 4, "fuerza": 2, "correr": 60, "sueno": 7.5}
 MEDIDAS = ["400m", "1K", "1 mile", "5K", "10K", "15K", "Half-Marathon", "Marathon"]
@@ -77,6 +77,11 @@ def todo():
 def rutas():
     with bd.abrir() as c:
         return [list(r) for r in c.execute("SELECT id,traza FROM actividad WHERE traza IS NOT NULL ORDER BY inicio")]
+
+
+def repetidas():
+    with bd.abrir() as c:
+        return habituales(c)
 
 
 def ocultas():

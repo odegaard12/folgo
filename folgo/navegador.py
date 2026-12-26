@@ -123,6 +123,7 @@ def _rutas():
     return {
         "GET /api/datos": lambda d: {**datos.todo(), "conexiones": conexiones.estado(), "trabajando": False, "navegador": True},
         "GET /api/rutas": lambda d: datos.rutas(),
+        "GET /api/repetidas": lambda d: datos.repetidas(),
         "GET /api/ocultas": lambda d: datos.ocultas(),
         "GET /api/seguridad": lambda d: {"sesiones": [], "codigo": False, "clave": False, "github": False},
         "GET /api/importar": lambda d: {"fase": "nada", "ultima": bd.leer("importacion")},

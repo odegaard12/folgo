@@ -286,6 +286,10 @@ def rutas(r, _):
     return datos.rutas()
 
 
+def repetidas(r, _):
+    return datos.repetidas()
+
+
 def detalle(r, _):
     d = datos.detalle(r.path_params["id"])
     if not d:
@@ -359,7 +363,7 @@ def crear():
         R("/acceso", entrar, "POST"), R("/acceso/primera", primera, "POST"), R("/api/conectar", conectar, "POST"), R("/acceso/opciones", opciones), R("/acceso/github", github),
         R("/acceso/github/vuelta", github_vuelta), R("/salir", salir, "POST"),
         R("/strava/conectar", strava_ida), R("/strava/vuelta", strava_vuelta),
-        R("/api/datos", todo), R("/api/rutas", rutas), R("/api/actividad/{id}", detalle), R("/api/ocultas", ocultas),
+        R("/api/datos", todo), R("/api/rutas", rutas), R("/api/repetidas", repetidas), R("/api/actividad/{id}", detalle), R("/api/ocultas", ocultas),
         R("/api/mis-datos", mis_datos), R("/api/borrar", borrar, "POST"),
         R("/api/correccion", lambda r, d: cambios.corregir(d), "POST"), R("/api/ajustes", lambda r, d: cambios.ajustar(d), "POST"),
         R("/api/importar", importar_estado), R("/api/importar/nueva", importar_nueva, "POST"),

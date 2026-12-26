@@ -172,5 +172,6 @@ def web(ruta):
     t = datos.todo()
     escribe("datos", {**t, "conexiones": {k: "servidor" for k in t["estado"]}, "trabajando": False})
     escribe("rutas", datos.rutas())
+    escribe("repetidas", datos.repetidas())
     escribe("fichas", {a["id"]: datos.detalle(a["id"]) for a in t["acts"]})
     (d / "demo.js").write_text(SIN_SERVIDOR % datetime.now().isoformat(timespec="seconds"), "utf-8")

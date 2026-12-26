@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.0 (26/12/2026)
+
+- Récords, «Rutas habituales»: las que has hecho tres veces o más, con su dibujo, tu mejor ritmo y el último. Pulsa una y verás todas las veces.
+- Hoy ya no dice «Nada te frena» si llevas tres días seguidos o vienes cargado, ni manda «a por todas» con algún aviso al lado.
+- La fuerza de ayer pone «ayer», y la tabla de Comparar lleva la cabecera entera.
+
 ## 1.6.0 (25/12/2026)
 
 - Material: los kilómetros, las horas y las veces de cada zapatilla y cada bici, con los nombres que tienen en Strava. Pulsa una y verás sus actividades.
