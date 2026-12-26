@@ -6,6 +6,7 @@
 - Tu año en imágenes: cada ruta sale una sola vez aunque la repitas, los nombres largos se cortan en vez de encogerse y no te compara con un año del que casi no hay datos.
 - Tendencias, Comparar: la primera semana de cada mes, trimestre o año enseña el último completo frente al anterior.
 - Hoy ya no propone recuperar en un fin de semana la carga de la semana entera.
+- Al cambiar de pestaña, la página sale entera al momento. Antes entraba transparente y las gráficas tardaban más de un segundo en verse.
 - Con pocos datos todo se lee mejor: las gráficas empiezan cerca de tu primera actividad y ya no salen frases como «las 1 actividades de 1».
 
 ## 1.7.2 (26/12/2026)

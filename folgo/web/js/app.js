@@ -4,13 +4,13 @@ import { olvidar } from './graficas.js';
 import { abrir, cambios, repasa } from './ficha.js';
 
 const PAG = { hoy: ['Hoy', P.hoy], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
-let actual, pase, parte, debe = false;
+let actual, pase, parte, debe = false, estrena = true;      // solo se anima al abrir: entre pestañas, la página sale ya entera
 const ir = (p, x) => { pase = x; if (location.hash === '#' + p) pinta(); else location.hash = p };
 async function pinta(queda) {
   if (!P.D) return;   // han tocado el menú antes de que lleguen los datos
   const [p0, id] = location.hash.slice(1).split('/'), p = PAG[p0] ? p0 : 'hoy';
   if (p === 'datos' && !P.D.porId.has(id)) parte = id;      // con una ficha abierta, el apartado es el que había debajo
-  debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', queda !== true); setTimeout(() => m.classList.remove('nueva'), 1300); viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
+  debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', estrena); if (estrena) setTimeout(() => m.classList.remove('nueva'), 1300); estrena = false; viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
   $$('#nav a, #irdatos').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
   if (!P.D.acts.length && p !== 'datos' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
