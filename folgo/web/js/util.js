@@ -32,7 +32,7 @@ export const ds = n => (n + 3) % 7;                       // día de la semana, 
 export const lunes = n => n - ds(n);
 export const fecha = s => `${SEM[ds(num(s))]} ${+s.slice(8, 10)} ${MES[s.slice(5, 7) - 1]}${s.slice(0, 4) === HOY.slice(0, 4) ? '' : ' ' + s.slice(0, 4)}`;
 export const corta = s => `${+s.slice(8, 10)} ${MES[s.slice(5, 7) - 1]}`;
-export const relativo = s => { const d = NHOY - num(s); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : d > 0 && d < 7 ? `hace ${d} días` : fecha(s) };
+export const relativo = s => { const d = NHOY - num(s); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : d > 0 && d < 7 ? `hace ${d} días` : d > 0 && d < 60 ? `${SEM[ds(num(s))]} ${corta(s)}` : fecha(s) }     // en enero, diciembre no necesita el año;
 
 // --- números
 const FN = [];      // uno por número de decimales: crear el formateador en cada cifra costaba más que dibujar las gráficas

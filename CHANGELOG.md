@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.7.3 (26/12/2026)
+
+- En enero, la rueda ofrece «Tu 2026 en imágenes» hasta que el año nuevo tenga cinco actividades, y diciembre se lee «mié 23 dic», sin el año.
+- Tu año en imágenes: cada ruta sale una sola vez aunque la repitas, los nombres largos se cortan en vez de encogerse y no te compara con un año del que casi no hay datos.
+- Tendencias, Comparar: la primera semana de cada mes, trimestre o año enseña el último completo frente al anterior.
+- Hoy ya no propone recuperar en un fin de semana la carga de la semana entera.
+- Con pocos datos todo se lee mejor: las gráficas empiezan cerca de tu primera actividad y ya no salen frases como «las 1 actividades de 1».
+
 ## 1.7.2 (26/12/2026)
 
 - Mapa: si el reloj siguió grabando en el coche o perdió el GPS, ya no se pinta una recta de varios kilómetros. Tampoco en la ficha ni en las imágenes para compartir.

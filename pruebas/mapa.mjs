@@ -18,4 +18,5 @@ assert.equal(String(h`<b aria-pressed="${false}" title="${'"<'}">${false}</b>`),
 const ayer = iso(NHOY - 1), manana = iso(NHOY + 1);
 assert.equal(relativo(ayer), 'ayer'); assert.ok(!relativo(manana).startsWith('hace'), 'un reloj adelantado');
 globalThis.FOLGO_HOY = new Date(manana + 'T12:00').getTime(); ponHoy(); assert.equal(relativo(manana), 'hoy', 'cambia de día con el panel abierto');
+globalThis.FOLGO_HOY = '2027-01-02T12:00'; ponHoy(); assert.equal(relativo('2026-12-23'), 'mié 23 dic', 'en enero, lo de hace unos días no lleva año'); assert.equal(relativo('2026-10-01'), 'jue 1 oct 2026');
 console.log('mapa: bien');
