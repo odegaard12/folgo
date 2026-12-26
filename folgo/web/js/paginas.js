@@ -1,7 +1,7 @@
 import { h, pon, $, $$, api, num, iso, HOY, NHOY, ponHoy, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, guardado, recordar, globo, plural } from './util.js';
 import { bloque, chispa, suaviza, graf, leyenda } from './graficas.js';
 import { roda } from './roda.js';
-import { Mapa, decodificar, aMundo, cuadros, mayorBloque, ladoKm } from './mapa.js';
+import { Mapa, decodificar, aMundo, saltos, cuadros, mayorBloque, ladoKm } from './mapa.js';
 import { abrir } from './ficha.js';
 import { verAnio } from './anio.js';
 
@@ -123,7 +123,7 @@ export function actividades(m, desde) {
 }
 
 let RUTAS; export const olvidaRutas = () => { RUTAS = null };
-const rutas = async () => RUTAS ||= (await api('/api/rutas')).map(([id, t]) => { const a = D.porId.get(id); return a && { a, id, f: a.f, pts: aMundo(decodificar(t)) } }).filter(r => r && r.pts.length > 1);
+const rutas = async () => RUTAS ||= (await api('/api/rutas')).map(([id, t]) => { const a = D.porId.get(id), pts = a && aMundo(decodificar(t)); return a && { a, id, f: a.f, pts, cortes: saltos(pts, a.km) } }).filter(r => r && r.pts.length > 1);
 const vista = () => est.vista || (est.calor ? 'Calor' : 'Rutas');
 export async function mapa(m) {
   pon(m, h`<section><div class="cab"><h1>Mapa</h1><span class="gris" id="mres" role="status">Cargando rutas</span></div><div class="buscar"><div class="chips" id="mfam"></div>${modos('Vista', ['Rutas', 'Calor', 'Explorado'], vista())}<button class="boton" id="todo">Ver todo</button></div><div class="grande" id="elmapa"></div><p class="nota" id="mexp" hidden></p><div class="tiempo"><button class="boton" id="play">Reproducir</button><input type="range" id="hasta" min="0" aria-label="Hasta qué fecha se ven las rutas"><output id="hf"></output></div></section>`);
@@ -136,7 +136,7 @@ export async function mapa(m) {
     const lim = n0 + +ra.value, l = RUTAS.filter(r => (!fam || r.f === fam) && num(r.a.t) <= lim); M.rutas = l; M.calor = vista() === 'Calor'; M.vistos = null; M.sel = null; $('.elegida', m)?.remove();
     $('#hf').textContent = 'hasta el ' + fecha(iso(lim)); $('#mres').textContent = `${plural(l.length, 'ruta', 'rutas')} · ${nf(suma(l, r => r.a.km))} km`; $('#mexp').hidden = vista() !== 'Explorado';
     if (vista() === 'Explorado') {
-      const s = M.vistos = new Set(), y = iso(lim).slice(0, 4); let antes = 0; l.forEach(r => { if (r.a.t.slice(0, 4) < y) antes = -1; else if (antes < 0) antes = s.size; (r.z ||= cuadros(r.pts)).forEach(k => s.add(k)) }); if (antes < 0) antes = s.size;
+      const s = M.vistos = new Set(), y = iso(lim).slice(0, 4); let antes = 0; l.forEach(r => { if (r.a.t.slice(0, 4) < y) antes = -1; else if (antes < 0) antes = s.size; (r.z ||= cuadros(r.pts, r.cortes)).forEach(k => s.add(k)) }); if (antes < 0) antes = s.size;
       const b = M.bloque = mayorBloque(s); $('#mres').textContent = `${plural(s.size, 'zona', 'zonas')} · ${nf(s.size - antes)} ${s.size - antes === 1 ? 'nueva' : 'nuevas'} en ${y}`;
       $('#mexp').textContent = l.length ? `Cada cuadro mide unos ${nf(ladoKm(l.at(-1).pts[0][1]), 1)} km de lado y se destapa cuando pasas por él. ${b[0] > 1 ? `El recuadro es tu mayor bloque sin huecos: ${b[0]} × ${b[0]}.` : ''}` : '';
     }
@@ -171,7 +171,7 @@ export function tendencias(m, ir) {
     const conZ = A.filter(a => a.z), zs = ZON.map((n, k) => ({ n, color: `color-mix(in oklab,var(--correr) ${[35, 50, 66, 83, 100][k]}%,var(--fondo))`, tipo: 'barra', y: Array(x.length).fill(0) })); conZ.forEach(a => a.z.forEach((s, k) => zs[k].y[ix.get(clave(a))] += s / 3600));
     const zt = zs.map(z => suma(z.y, v => v)), zT = suma(zt, v => v);
     const suv = Math.round((zt[0] + zt[1]) / zT * 100), fue = Math.round((zt[3] + zt[4]) / zT * 100), pc = [suv, 100 - suv - fue, fue], z0 = Math.max(0, x.findIndex((_, i) => zs.some(z => z.y[i]))); zs.forEach(z => { z.y = z.y.slice(z0) });
-    if (zT) { $('#inp').textContent = `${pc[0]} % suave (menos de ${nf(D.pulso.max * .7)} ppm), ${pc[1]} % medio y ${pc[2]} % fuerte (${nf(D.pulso.max * .8)} o más). Cuentan las ${nf(conZ.length)} actividades de ${nf(A.length)} con el pulso grabado.`; bloque($('#inte'), { titulo: 'Intensidad', x: x.slice(z0).map(k => largo ? k + '-01' : k), series: zs, fmt: q => hm(q * 3600), eje: q => nf(q, 1) + ' h', rotulo: i => rot(i + z0), dia }) } else $('#inp').textContent = 'Aparecerá cuando haya actividades con el pulso grabado.';
+    if (zT) { $('#inp').textContent = `${pc[0]} % suave (menos de ${nf(D.pulso.max * .7)} ppm), ${pc[1]} % medio y ${pc[2]} % fuerte (${nf(D.pulso.max * .8)} o más). Cuentan las ${nf(conZ.length)} actividades de ${nf(A.length)} con el pulso grabado, paradas incluidas.`; bloque($('#inte'), { titulo: 'Intensidad', x: x.slice(z0).map(k => largo ? k + '-01' : k), series: zs, fmt: q => hm(q * 3600), eje: q => nf(q, 1) + ' h', rotulo: i => rot(i + z0), dia }) } else $('#inp').textContent = 'Aparecerá cuando haya actividades con el pulso grabado.';
     const an = [...new Set(D.acts.map(a => a.t.slice(0, 4)))].slice(-4), xa = Array.from({ length: 366 }, (_, i) => iso(num('2024-01-01') + i)), co = ['var(--linea2)', 'var(--otros)', 'var(--raqueta)', 'var(--correr)'].slice(-an.length);
     const ya = an.map((y, k) => { const t = Array(366).fill(0); D.acts.forEach(a => { if (a.t.slice(0, 4) === y) t[num('2024' + a.t.slice(4, 10)) - num('2024-01-01')] += f(a) }); let s = 0; const lim = y === HOY.slice(0, 4) ? num('2024' + HOY.slice(4)) - num('2024-01-01') : 366; return { n: y, color: co[k], tipo: 'linea', ancho: k === an.length - 1 ? 3 : 1.75, y: t.map((v, i) => i <= lim ? s += v : null) } });
     bloque($('#anios'), { titulo: 'Año contra año', sinAnio: true, x: xa, series: ya, fmt, rotulo: i => corta(xa[i]) });

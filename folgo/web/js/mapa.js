@@ -12,10 +12,12 @@ export const aMundo = pts => pts.map(q => [WX(q[1]), WY(q[0])]);
 /* Cuadros del mapa por los que pasa una ruta. Miden 1/16384 del mundo: unos 1,8 km de lado en España. */
 const N = 2 ** 14;
 export const ladoKm = y => 40075 / N / Math.cosh(Math.PI * (1 - 2 * y));
-export function cuadros(pts) {
+/* Puntos a los que se llega de un salto, en coche o sin GPS: más de 1 km y de la quinta parte de la salida. Ahí no se pinta una recta. */
+export const saltos = (pts, km) => new Set(pts.flatMap((p, i) => { const a = pts[i - 1], d = a ? Math.hypot(p[0] - a[0], p[1] - a[1]) * N * ladoKm(p[1]) : 0; return d > 1 && d > km / 5 ? [i] : [] }));
+export function cuadros(pts, cortes) {
   const s = new Set();
   pts.forEach((p, i) => {
-    let a = pts[i - 1] || p; const n = Math.ceil(Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) * N * 16) || 1; if (n > 48) a = p;      // salto de más de tres cuadros: ahí no hubo GPS
+    let a = pts[i - 1] || p; const n = Math.ceil(Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) * N * 16) || 1; if (n > 48 || cortes?.has(i)) a = p;      // salto de más de tres cuadros: ahí no hubo GPS
     for (let k = 0; k <= n; k++) s.add(Math.floor((a[0] + (p[0] - a[0]) * k / n) * N) * N + Math.floor((a[1] + (p[1] - a[1]) * k / n) * N));
   });
   return s;
@@ -63,7 +65,7 @@ export class Mapa {
   }
   cerca(px, py) {
     const S = this.S, W = this.el.clientWidth / 2, H = this.el.clientHeight / 2; let mejor = null, md = 14;
-    this.rutas.forEach(r => { let a; r.pts.forEach(p => { const b = [(p[0] - this.x) * S + W, (p[1] - this.y) * S + H]; if (a) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0, d = Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); if (d < md) { md = d; mejor = r } } a = b }) });
+    this.rutas.forEach(r => { let a; r.pts.forEach((p, i) => { if (r.cortes?.has(i)) a = null; const b = [(p[0] - this.x) * S + W, (p[1] - this.y) * S + H]; if (a) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0, d = Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); if (d < md) { md = d; mejor = r } } a = b }) });
     return mejor;
   }
   pinta() {
@@ -77,7 +79,7 @@ export class Mapa {
     this.tes.forEach((i, k) => { if (!usa.has(k)) { i.remove(); this.tes.delete(k) } });
     const d = devicePixelRatio || 1; if (this.c.width !== Math.round(W * d) || this.c.height !== Math.round(H * d)) { this.c.width = Math.round(W * d); this.c.height = Math.round(H * d) }
     const g = this.c.getContext('2d'), claro = document.documentElement.dataset.tema === 'claro'; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = 'round';
-    const X = p => p[0] * S - ox, Y = p => p[1] * S - oy, traza = r => { g.beginPath(); let u = null; r.pts.forEach((p, i) => { const q = [X(p), Y(p)]; if (u && i < r.pts.length - 1 && Math.abs(q[0] - u[0]) + Math.abs(q[1] - u[1]) < 1.5) return; u ? g.lineTo(...q) : g.moveTo(...q); u = q }); g.stroke() };
+    const X = p => p[0] * S - ox, Y = p => p[1] * S - oy, traza = r => { g.beginPath(); let u = null; r.pts.forEach((p, i) => { const q = [X(p), Y(p)]; if (r.cortes?.has(i)) u = null; if (u && i < r.pts.length - 1 && Math.abs(q[0] - u[0]) + Math.abs(q[1] - u[1]) < 1.5) return; u ? g.lineTo(...q) : g.moveTo(...q); u = q }); g.stroke() };
     const cs = {}, col = f => cs[f] ||= color(f);
     if (this.vistos) {      // niebla con huecos por donde se ha pasado
       const l = S / N, cs = []; g.fillStyle = claro ? 'rgba(251,251,250,.82)' : 'rgba(16,18,20,.82)'; g.fillRect(0, 0, W, H);
@@ -88,7 +90,7 @@ export class Mapa {
     }
     else if (this.calor) { g.globalCompositeOperation = claro ? 'multiply' : 'lighter'; g.strokeStyle = claro ? 'rgba(236,70,40,.28)' : 'rgba(231,102,36,.24)'; g.lineWidth = 4; this.rutas.forEach(traza); g.globalCompositeOperation = 'source-over' }
     else { g.globalAlpha = this.rutas.length > 1 ? Math.max(.5, .85 - this.rutas.length / 900) : 1; g.lineWidth = 2.5; this.rutas.forEach(r => { if (r.tramos) return; g.strokeStyle = col(r.f); traza(r) }); g.globalAlpha = 1 }
-    this.rutas.forEach(r => { if (!r.tramos) return; g.lineWidth = 7; g.strokeStyle = claro ? '#fff' : '#000'; traza(r); g.lineWidth = 4; for (let i = 1; i < r.pts.length; i++) { g.strokeStyle = r.tramos[i]; g.beginPath(); g.moveTo(X(r.pts[i - 1]), Y(r.pts[i - 1])); g.lineTo(X(r.pts[i]), Y(r.pts[i])); g.stroke() } });
+    this.rutas.forEach(r => { if (!r.tramos) return; g.lineWidth = 7; g.strokeStyle = claro ? '#fff' : '#000'; traza(r); g.lineWidth = 4; for (let i = 1; i < r.pts.length; i++) { if (r.cortes?.has(i)) continue; g.strokeStyle = r.tramos[i]; g.beginPath(); g.moveTo(X(r.pts[i - 1]), Y(r.pts[i - 1])); g.lineTo(X(r.pts[i]), Y(r.pts[i])); g.stroke() } });
     if (this.sel) { g.lineWidth = 8; g.strokeStyle = claro ? '#101214' : '#fff'; traza(this.sel); g.lineWidth = 4; g.strokeStyle = col(this.sel.f); traza(this.sel) }
     if (this.punto) { g.beginPath(); g.arc(X(this.punto), Y(this.punto), 8, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#101214'; g.stroke() }
   }

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.2 (26/12/2026)
+
+- Mapa: si el reloj siguió grabando en el coche o perdió el GPS, ya no se pinta una recta de varios kilómetros. Tampoco en la ficha ni en las imágenes para compartir.
+- Ficha: tu media maratón y tu maratón salen destacadas aunque solo hayas hecho una. Si algo dura el doble o más, dice «3,5 veces la media» en vez de «un 247 % más».
+- Las zonas de pulso avisan de que cuentan las paradas cuando suman más que el tiempo de la actividad.
+
 ## 1.7.1 (26/12/2026)
 
 - Si acortaste un entreno en Strava y las calorías o la carga vienen de un reloj que siguió grabando, solo cuenta la parte que toca. Antes un pádel de 90 minutos podía salir con 1.900 kcal.

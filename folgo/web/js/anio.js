@@ -40,7 +40,7 @@ function laminas(D, anio, rutas) {
   if (cab.length > 5) R.push([`${rt.length} rutas, ${nf(suma(rt, r => r.a.km))} kilómetros`, (g, p) => {
     titulo(g, `${nf(suma(rt, r => r.a.km))} km`, rt.length > cab.length ? `en ${rt.length} rutas; estas son las ${cab.length} más largas` : `en ${rt.length} rutas`);
     const c = Math.min(5, Math.ceil(Math.sqrt(cab.length / 1.3))), lado = 920 / c; g.lineWidth = 8; g.lineJoin = g.lineCap = 'round';
-    cab.forEach((r, i) => { if (i / cab.length > sale(p)) return; const xs = r.pts.map(q => q[0]), ys = r.pts.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = lado * .74 / Math.max(x1 - x0, y1 - y0, 1e-9), cx = 80 + lado * (i % c + .5), cy = 480 + lado * (Math.floor(i / c) + .5); g.strokeStyle = col[r.f]; g.beginPath(); r.pts.forEach((q, j) => g[j ? 'lineTo' : 'moveTo'](cx + (q[0] - (x0 + x1) / 2) * k, cy + (q[1] - (y0 + y1) / 2) * k)); g.stroke() });
+    cab.forEach((r, i) => { if (i / cab.length > sale(p)) return; const xs = r.pts.map(q => q[0]), ys = r.pts.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = lado * .74 / Math.max(x1 - x0, y1 - y0, 1e-9), cx = 80 + lado * (i % c + .5), cy = 480 + lado * (Math.floor(i / c) + .5); g.strokeStyle = col[r.f]; g.beginPath(); r.pts.forEach((q, j) => g[j && !r.cortes?.has(j) ? 'lineTo' : 'moveTo'](cx + (q[0] - (x0 + x1) / 2) * k, cy + (q[1] - (y0 + y1) / 2) * k)); g.stroke() });
   }]);
 
   const mx = (q, f) => q.reduce((b, a) => f(a) > (b ? f(b) : 0) ? a : b, null), F_ = f => l.filter(a => a.f === f), se = Object.entries(por(a => iso(lunes(num(a.t))))).sort((a, b) => b[1] - a[1])[0];
