@@ -25,6 +25,7 @@ def _scrypt(clave, sal):
 
 
 def poner_clave(clave):
+    clave = clave.strip()
     if len(clave) < LARGO_MIN:
         raise ValueError(f"La contraseña necesita al menos {LARGO_MIN} caracteres.")
     sal = secrets.token_bytes(16)
@@ -64,7 +65,9 @@ def clave_bien(clave):
     g = bd.leer("clave")
     # sin contraseña puesta se hace el mismo trabajo, para que el tiempo no lo delate
     sal, esperado = (bytes.fromhex(g["sal"]), bytes.fromhex(g["resumen"])) if g else (b"0" * 16, b"")
-    return hmac.compare_digest(_scrypt(clave[:1024], sal), esperado)
+    clave = clave[:1024]
+    # al pegarla se cuela a veces un espacio; primero tal cual, por si una contraseña antigua lo lleva de verdad
+    return any(hmac.compare_digest(_scrypt(c, sal), esperado) for c in dict.fromkeys((clave, clave.strip())))
 
 
 # --- segundo factor (TOTP, RFC 6238) ---------------------------------------

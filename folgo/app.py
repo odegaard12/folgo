@@ -136,7 +136,7 @@ def opciones(r, _):
 def primera(r, d):
     if not acceso.anotar_intento(_ip(r), "primera"):
         raise Fallo(429, "Demasiados intentos. Espera 15 minutos.")
-    clave = str(d.get("clave", ""))
+    clave = str(d.get("clave", "")).strip()
     if not acceso.LARGO_MIN <= len(clave) <= 1024:
         raise Fallo(400, f"La contraseña necesita al menos {acceso.LARGO_MIN} caracteres.")
     if not acceso.estrenar(str(d.get("codigo", ""))[:40], clave):

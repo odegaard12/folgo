@@ -337,6 +337,16 @@ class Acceso(unittest.TestCase):
         self.c.cookies.update(vieja)
         self.assertEqual(self.c.get("/api/datos").status_code, 401, "la sesión cerrada no revive")
 
+    def test_pegar_la_clave_con_un_espacio(self):
+        self.assertEqual(self.entrar(f" {CLAVE}\n").status_code, 200)
+        self.assertEqual(self.entrar(CLAVE.replace("-", " ")).status_code, 401, "los de en medio cuentan")
+        self.assertEqual(self.entrar(" ").status_code, 401)
+        acceso.poner_clave(f"{CLAVE} ")
+        self.assertTrue(acceso.clave_bien(CLAVE))
+        sal = b"1" * 16       # guardada con espacio por una versión anterior
+        bd.guardar("clave", {"sal": sal.hex(), "resumen": acceso._scrypt(f"{CLAVE} ", sal).hex()})
+        self.assertTrue(acceso.clave_bien(f"{CLAVE} "))
+
     def test_salud_por_ip_y_nada_mas(self):
         h = {"host": "10.0.0.5:8091"}
         r = self.c.get("/salud", headers=h)

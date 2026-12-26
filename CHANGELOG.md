@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.4 (26/12/2026)
+
+- Si al pegar la contraseña se cuela un espacio delante o detrás, Folgo la acepta igual: al entrar, al ponerla por primera vez y donde la vuelve a pedir.
+
 ## 1.7.3 (26/12/2026)
 
 - En enero, la rueda ofrece «Tu 2026 en imágenes» hasta que el año nuevo tenga cinco actividades, y diciembre se lee «mié 23 dic», sin el año.
