@@ -2,7 +2,7 @@
 from functools import lru_cache
 from math import cos, hypot, radians
 
-from .deportes import familia
+from .deportes import CON_DISTANCIA, familia
 
 MUESTRAS = 24
 CERCA = 90           # metros de separación media para dar dos trazados por iguales
@@ -80,7 +80,7 @@ def habituales(c, minimo=3):
     """Las rutas que más repites: [id de la última vez, traza, [todas las veces]]. Cuentan lo mismo que la ficha de esa última vez."""
     sale, vistas = [], set()
     for a in c.execute("SELECT id,deporte,km,traza FROM actividad WHERE traza IS NOT NULL AND km>=1 ORDER BY inicio DESC").fetchall():
-        if a["id"] in vistas:
+        if a["id"] in vistas or familia(a["deporte"]) not in CON_DISTANCIA:      # un partido con GPS no es una ruta
             continue
         ids = [v[0] for v in parecidas(c, a)]
         if len(ids) >= minimo and not vistas & set(ids):

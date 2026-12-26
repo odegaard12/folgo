@@ -80,7 +80,7 @@ def _primero(filas, campo):
     return next((f[campo] for f in filas if f[campo]), None)
 
 
-def fundir(filas, reglas=None, correcciones=None):
+def fundir(filas, reglas=None, correcciones=None, manda=None):
     """Un registro final por grupo. Devuelve None si está oculta."""
     filas = sorted(filas, key=lambda f: (PRIORIDAD.get(f["fuente"], 9), -(f["seg"] or 0)))
     a_mano = [(correcciones or {}).get((f["fuente"], f["id"]), {}) for f in filas]
@@ -95,6 +95,10 @@ def fundir(filas, reglas=None, correcciones=None):
     a = {"id": f"{p['fuente']}-{p['id']}", "inicio": p["inicio"], "deporte": dep, "nombre": p["nombre"]}
     for k in ("seg", "km", "desnivel", "kcal", "pulso", "pulso_max", "carga"):
         a[k] = _primero(enteras, k)
+    for k in ("kcal", "carga"):               # de un reloj que siguió grabando, solo la parte que toca
+        de = next((_dura(f) for f in enteras if f[k]), 0)
+        if _dura(p) and de > 1.25 * _dura(p):
+            a[k] = round(a[k] * _dura(p) / de)
     a["traza"] = max((f["traza"] or "" for f in enteras), key=len) or None
     if familia(dep) in SIN_DISTANCIA:
         a["km"] = a["desnivel"] = None
@@ -106,7 +110,10 @@ def fundir(filas, reglas=None, correcciones=None):
     for k in ("seg", "km"):
         if a[k] is None:
             continue
-        vs = [f[k] for f in fiables if f[k]]
+        if any(f["fuente"] == manda and f[k] == a[k] for f in fiables):
+            continue                         # ya se ha dicho qué fuente vale, y es la que se enseña
+        # cada fuente descuenta las paradas a su manera: si de principio a fin dura lo mismo, no hay duda
+        vs = [_dura(f) if k == "seg" else f[k] for f in fiables if f[k]]
         if len(vs) > 1 and (max(vs) - min(vs)) / max(vs) > DUDA:
             dudas.append(k)
     for c in reversed(a_mano):               # la última es la del registro principal, que es donde escribe la ficha
@@ -153,14 +160,14 @@ def _recalcular():
         grupos = agrupar([f for f in filas if not corr.get((f["fuente"], f["id"]), {}).get("descarta")], aparte)
         if manda:  # lo que no está en la fuente que manda se aparta a una lista, salvo que se haya dado por bueno
             vale = lambda g: any(f["fuente"] == manda or corr.get((f["fuente"], f["id"]), {}).get("incluida") for f in g)
-            sueltas = [a for g in grupos if not vale(g) and (a := fundir(g, reglas, corr))]
+            sueltas = [a for g in grupos if not vale(g) and (a := fundir(g, reglas, corr, manda))]
             grupos = [g for g in grupos if vale(g)]
         else:
             sueltas = []
         texto = json.dumps([{k: a[k] for k in ("inicio", "deporte", "nombre", "seg", "km", "origenes")} for a in sueltas], ensure_ascii=False)
         c.execute("INSERT INTO ajuste VALUES('sueltas',?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor "
                   "WHERE valor<>excluded.valor", (texto,))
-        unidas = [a for g in grupos if (a := fundir(g, reglas, corr))]
+        unidas = [a for g in grupos if (a := fundir(g, reglas, corr, manda))]
         nuevas = [tuple(json.dumps(a[k]) if k in ("origenes", "dudas") else a[k] for k in COLUMNAS) for a in unidas]
         if [tuple(r) for r in c.execute("SELECT * FROM actividad ORDER BY rowid")] != nuevas:      # si no, se gastaría la tarjeta SD en balde
             c.execute("DELETE FROM actividad")

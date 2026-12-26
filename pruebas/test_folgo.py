@@ -88,6 +88,22 @@ class Unir(unittest.TestCase):
     def test_hora_desfasada_con_pausas(self):
         self.assertEqual(self.n(f("strava", "1", "18:56:35", "Ride", seg=4781, km=12.78), f("archivo", "2", "19:56:35", "Ride", seg=1500, km=12.68)), 1)
 
+    def test_el_reloj_que_siguio_grabando_solo_aporta_su_parte(self):
+        mio = lambda **k: f("strava", "1", "10:00:00", "Padel", seg=5400, **k)
+        reloj = lambda seg, **k: {**f("intervals", "2", "10:00:00", "Padel", seg=seg, kcal=1200, carga=60), **k}
+        ver = lambda *g: [unir.fundir(list(g))[k] for k in ("kcal", "carga")]
+        self.assertEqual(ver(mio(), reloj(10800)), [600, 30])
+        self.assertEqual(ver(mio(), reloj(5700)), [1200, 60], "unos minutos no cambian nada")
+        self.assertEqual(ver({**mio(), "total": 10800}, reloj(10800)), [1200, 60], "las paradas no son grabar de más")
+        self.assertEqual(ver(mio(kcal=700), reloj(10800)), [700, 30], "lo que da Strava no se toca")
+
+    def test_solo_se_pregunta_lo_que_no_esta_claro(self):
+        g = [f("strava", "1", "10:00:00", km=10.0), f("intervals", "2", "10:00:00", seg=2400, km=13.0)]
+        self.assertEqual(unir.fundir(g)["dudas"], ["seg", "km"])
+        self.assertEqual(unir.fundir([g[0], {**g[1], "total": 3600}])["dudas"], ["km"], "solo cambian las paradas")
+        self.assertEqual(unir.fundir(g, manda="strava")["dudas"], [], "ya se ha dicho cuál vale")
+        self.assertEqual(unir.fundir(g, manda="intervals")["dudas"], ["seg", "km"], "la que manda no es la que se ve")
+
     def test_un_trozo_no_aporta_cifras(self):
         larga = f("strava", "1", "08:39:00", "Ride", seg=18000, km=None)
         trozo = f("intervals", "2", "12:00:00", "Ride", seg=260, km=.9)
@@ -458,6 +474,9 @@ class Novedades11(unittest.TestCase):
         (i, _, ids), = datos.repetidas()
         self.assertEqual((i, ids), ("strava-4", [v[0] for v in datos.detalle("strava-4")["veces"]]), "cuenta lo mismo que la ficha")
         self.assertEqual(len(ids), 3)
+        bd.guardar_origen([f("strava", i, f"{h}:00:00", "Soccer", traza=codificar(otra)) for i, h in (("5", "09"), ("6", "13"), ("7", "18"))])
+        unir.recalcular()
+        self.assertEqual(len(datos.repetidas()), 1, "un partido con GPS no es una ruta")
 
     def test_strava_pide_solo_las_series_que_faltan(self):
         bd.guardar_origen([f("strava", "1", "08:00:00", pulso=150), f("strava", "2", "12:00:00", pulso=150), f("strava", "3", "16:00:00")])

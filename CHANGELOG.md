@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.7.1 (26/12/2026)
+
+- Si acortaste un entreno en Strava y las calorías o la carga vienen de un reloj que siguió grabando, solo cuenta la parte que toca. Antes un pádel de 90 minutos podía salir con 1.900 kcal.
+- Datos, «Revisar», solo pregunta lo que de verdad no está claro: si has elegido una fuente que manda no pregunta por ella, y si solo cambian las paradas, tampoco.
+- Cuerpo: la franja de tu HRV normal se corta donde no hay datos, en vez de seguir sola semanas después.
+- En el móvil, el eje del sueño dice 7,5 h y 2,5 h, no 8 y 3. Las reglas de deporte separan sus palabras con «o».
+- Rutas habituales ya no enseña partidos grabados con GPS.
+
 ## 1.7.0 (26/12/2026)
 
 - Récords, «Rutas habituales»: las que has hecho tres veces o más, con su dibujo, tu mejor ritmo y el último. Pulsa una y verás todas las veces.

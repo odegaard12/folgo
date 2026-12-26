@@ -29,7 +29,8 @@ export function graf(el, o) {
     o.x.forEach((x, i) => {
       if (!esDia && !o.marcas && i % cada === 0) s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${x}</text>`;
     });
-    if (o.banda) { const p = o.x.map((_, i) => i).filter(i => o.banda.lo[i] != null); if (p.length) s += `<path class="banda" d="M${p.map(i => X(i).toFixed(1) + ',' + Y(o.banda.hi[i]).toFixed(1)).join('L')}L${p.reverse().map(i => X(i).toFixed(1) + ',' + Y(o.banda.lo[i]).toFixed(1)).join('L')}Z"/>` }
+    // un trozo por cada tirada con datos: la franja no cruza los huecos
+    if (o.banda) { const T = []; o.banda.lo.forEach((q, i) => { if (q == null) return; if (i && o.banda.lo[i - 1] != null) T.at(-1).push(i); else T.push([i]) }); s += T.map(p => `<path class="banda" d="M${p.map(i => X(i).toFixed(1) + ',' + Y(o.banda.hi[i]).toFixed(1)).join('L')}L${p.reverse().map(i => X(i).toFixed(1) + ',' + Y(o.banda.lo[i]).toFixed(1)).join('L')}Z"/>`).join('') }
     const an = Math.max(1, Math.min(26, paso - (paso > 5 ? 2 : .6)));
     if (bars.length) o.x.forEach((_, i) => {
       let b = 0; const con = bars.filter(q => q.y[i] > 0);
