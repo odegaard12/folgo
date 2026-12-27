@@ -12,7 +12,7 @@ ESQUEMA = """
 CREATE TABLE IF NOT EXISTS origen(
   fuente TEXT NOT NULL, id TEXT NOT NULL, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT,
   seg INTEGER, total INTEGER, km REAL, desnivel REAL, kcal INTEGER, pulso INTEGER, pulso_max INTEGER,
-  carga REAL, traza TEXT, aparato TEXT, utc INTEGER, equipo TEXT, PRIMARY KEY(fuente, id));
+  carga REAL, traza TEXT, aparato TEXT, utc INTEGER, equipo TEXT, prueba INTEGER, PRIMARY KEY(fuente, id));
 CREATE INDEX IF NOT EXISTS origen_inicio ON origen(inicio);
 CREATE TABLE IF NOT EXISTS actividad(
   id TEXT PRIMARY KEY, inicio TEXT NOT NULL, deporte TEXT NOT NULL, nombre TEXT, seg INTEGER, km REAL,
@@ -140,6 +140,9 @@ def preparar():
         if "equipo" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:    # bases hasta la 1.5
             c.execute("ALTER TABLE origen ADD COLUMN equipo TEXT")
             c.execute("UPDATE ajuste SET valor=json_remove(valor,'$.strava.completa') WHERE clave='estado'")   # lo rellena una pasada entera
+        if "prueba" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:    # bases hasta la 1.7.16
+            c.execute("ALTER TABLE origen ADD COLUMN prueba INTEGER")
+            c.execute("UPDATE ajuste SET valor=json_remove(valor,'$.strava.completa') WHERE clave='estado'")
         if "fin" not in [r["name"] for r in c.execute("PRAGMA table_info(detalle)")]:       # bases hasta la 1.7
             c.execute("ALTER TABLE detalle ADD COLUMN fin INTEGER")
             c.execute("ALTER TABLE detalle ADD COLUMN metros REAL")
@@ -184,7 +187,7 @@ def guardar_bienestar(filas, completa=False):
 
 
 CAMPOS = ("fuente", "id", "inicio", "deporte", "nombre", "seg", "total", "km", "desnivel", "kcal",
-          "pulso", "pulso_max", "carga", "traza", "aparato", "utc", "equipo")
+          "pulso", "pulso_max", "carga", "traza", "aparato", "utc", "equipo", "prueba")
 
 
 def recortadas(fuente, filas):
@@ -199,7 +202,7 @@ def guardar_origen(filas):
     """Inserta o actualiza. Un dato que ahora llega vacío no borra el que ya había."""
     # el FIT de un deporte que el reloj no conoce llega como «Workout»: no quita el que ya se sabía por otro fichero
     dep = "CASE WHEN excluded.fuente='archivo' AND excluded.deporte='Workout' THEN deporte ELSE excluded.deporte END"
-    especial = {"deporte": dep, "equipo": "excluded.equipo"}      # si en Strava le quitas las zapatillas, aquí también
+    especial = {"deporte": dep, "equipo": "excluded.equipo", "prueba": "excluded.prueba"}      # lo que quitas en Strava, aquí también
     pone = ",".join(f"{k}={especial.get(k, f'COALESCE(excluded.{k},{k})')}" for k in CAMPOS[2:])
     with abrir() as c:
         c.executemany(

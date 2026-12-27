@@ -113,6 +113,9 @@ def preparar():
         bien.append((d.isoformat(), t, int(t * .56), int(t * .2), int(t * .24), round(56 - 6 * prog + az.uniform(-2, 2) + fatiga / 30),
                      round(52 + 14 * prog + az.gauss(0, 6) - fatiga / 12 + extra), int(az.uniform(4500, 14000)),
                      round(78 - 3.5 * prog + az.uniform(-.4, .4), 1) if d.weekday() == 0 else None, round(fondo, 1), round(fatiga, 1)))
+    carreras = [f for f in filas if f["deporte"] in ("Run", "TrailRun") and f["fuente"] == "strava"][8::13]
+    for n, f in enumerate(carreras):
+        f.update(prueba=1, total=f["seg"], nombre=f"{('Carrera popular del Parque', 'Vuelta al Barrio', 'Nocturna de Verano')[n % 3]}, {f['km']:.0f} km" if f["deporte"] == "Run" else "Trail de la Sierra")
     bd.guardar_origen(filas)
     with bd.abrir() as c:
         c.executemany("INSERT INTO detalle(fuente,id,resumen,series) VALUES('strava',?,?,?)", detalles)

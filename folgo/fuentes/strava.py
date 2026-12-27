@@ -57,7 +57,8 @@ def fila(a):
             "pulso": round(a.get("average_heartrate") or 0) or None,
             "pulso_max": round(a.get("max_heartrate") or 0) or None,
             "traza": (a.get("map") or {}).get("summary_polyline") or None, "aparato": a.get("device_name"),
-            "utc": utc(a.get("start_date")), "equipo": a.get("gear_id") or None}
+            "utc": utc(a.get("start_date")), "equipo": a.get("gear_id") or None,
+            "prueba": int(a.get("workout_type") in (1, 11))}      # marcada como carrera, a pie o en bici
 
 
 def resumen(d):

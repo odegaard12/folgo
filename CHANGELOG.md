@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.17 (28/12/2026)
+
+- Récords tiene un apartado nuevo, «Con dorsal»: tus carreras y marchas juntas, con el tiempo de meta y una gráfica que las pasa todas a 5 km para ver si vas a más.
+- Salen las que tienes marcadas como carrera en Strava. Las que lo parecen por el nombre se proponen, y tú dices cuáles lo fueron. También se pone y se quita desde la ficha de cada entreno.
+- Guardar una nota o cómo te fue es más rápido: ya no se rehacen todas las cuentas.
+
 ## 1.7.16 (27/12/2026)
 
 - El círculo del año ya no empieza enero vacío: los días que quedan llevan en gris lo que hiciste el año anterior, y se pueden pulsar.

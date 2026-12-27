@@ -211,12 +211,37 @@ class LoQueCambiaFuera(unittest.TestCase):
             strava.sincronizar(True)
         self.assertEqual([a.get("g") for a in datos.todo()["acts"]], [None, "b2", "g3"])
 
+    def test_con_dorsal(self):
+        """Lo marcado en Strava vale, lo dicho a mano manda más, y el tiempo es el de meta."""
+        with bd.abrir() as c:
+            c.execute("DELETE FROM correccion")
+        carrera = strava.fila({"id": 8, "start_date_local": "2025-01-10T10:00:00Z", "sport_type": "Run", "moving_time": 1500,
+                               "elapsed_time": 1620, "distance": 5000, "workout_type": 1})
+        bd.guardar_origen([{k: carrera.get(k) for k in bd.CAMPOS}, f("intervals", "9", "18:00:00")])
+        unir.recalcular()
+        tiempos = lambda: [a.get("b") for a in datos.todo()["acts"]]
+        self.assertEqual(tiempos(), [1620, None])
+        cambios.corregir({"fuente": "strava", "id": "8", "cambios": {"nota": "Mucho viento"}})
+        cambios.ajustar({"dorsales": [["strava", "8", False], ["intervals", "9", True], ["strava", "no existe", True]]})
+        a = datos.todo()["acts"]
+        self.assertEqual((a[0].get("b"), a[0]["nd"], a[0]["w"][1], a[1]["b"]), (None, True, "Mucho viento", 3600))
+        with bd.abrir() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM correccion").fetchone()[0], 2)
+        for mal in ([], "x", [["strava", "8"]], [["strava", "8", 1]], [["strava", 8, True]]):
+            with self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"dorsales": mal})
+        bd.guardar_origen([{**{k: carrera.get(k) for k in bd.CAMPOS}, "prueba": 0}])
+        with bd.abrir() as c:
+            c.execute("DELETE FROM correccion")
+        self.assertEqual(tiempos(), [None, None], "si se quita en Strava, se quita aquí")
+
     def test_notas(self):
         """La nota sigue a la actividad aunque otro registro pase a ser el principal, y no cambia ninguna cifra."""
         with bd.abrir() as c:
             c.execute("DELETE FROM correccion")
         self.addCleanup(lambda: cambios.corregir({"fuente": "intervals", "id": "9", "cambios": {"nota": None, "animo": None}}))
         bd.guardar_origen([f("intervals", "9", "10:00:00")])
+        unir.recalcular()
         manda = lambda **c: cambios.corregir({"fuente": "intervals", "id": "9", "cambios": c})
         manda(nota="  Piernas pesadas  ", animo=3)
         self.assertEqual(datos.todo()["acts"][0]["w"], [3, "Piernas pesadas", 0])

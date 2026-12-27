@@ -95,7 +95,7 @@ section table:last-child tr:last-child td,section .sems tbody tr:last-child th,s
 .strava{font-weight:700;color:#fc5200;text-underline-offset:3px;white-space:nowrap}[data-tema=claro] .strava{color:var(--tinta)}
 #irdatos{display:none;align-items:center;text-decoration:none}
 /* rutas habituales */
-.hab small{display:block;font-size:13px;color:var(--apagado)}.hab svg{flex:none}.hab .nom{gap:12px;text-align:left}
+.prop{margin-top:18px}.prop ul{list-style:none;padding:0;margin:14px 0 18px;columns:2 340px;column-gap:40px}.prop li{break-inside:avoid;border-bottom:1px solid var(--linea)}.prop label{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 0;cursor:pointer}.prop input{width:20px;height:20px;flex:none;accent-color:var(--tinta)}.prop small{display:block;font-size:13px;color:var(--apagado)}#dorsal details:not(.prop){margin-top:18px}.dor .nom{white-space:normal}#dorg{margin-bottom:18px}.hab small{display:block;font-size:13px;color:var(--apagado)}.hab svg{flex:none}.hab .nom{gap:12px;text-align:left}
 /* teléfono: seis secciones abajo y Datos arriba, cifras legibles y dedos con sitio */
 @media(max-width:900px){#nav a[href="#datos"]{display:none}#irdatos{display:inline-flex}#irdatos[aria-current]{color:var(--tinta);font-weight:600}#nav a{font-size:11.5px}#pie{gap:0}
 .form label input,.form label select{font-size:16px;min-height:44px}.boton{min-height:44px}th button{min-height:40px}summary{padding:12px 0}

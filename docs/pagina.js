@@ -6,7 +6,7 @@ const P = [['Hoy', 'hoy', 'Qué te conviene hacer hoy según tu carga, tu sueño
 ['Mapa', 'mapa', 'Todas tus rutas juntas, con vista de calor y una reproducción de cómo fuiste llenando el mapa.'],
 ['Tendencias', 'tendencias', 'Volumen, forma, intensidad y este año contra el anterior. Pulsas una barra y salen sus actividades.'],
 ['Cuerpo', 'cuerpo', 'Sueño por fases, HRV con tu rango normal, pulso en reposo, pasos y peso. Y cómo amaneces después de cada deporte.'],
-['Récords', 'records', 'Tus mejores tiempos por distancia, los hitos, el progreso de cada ejercicio de fuerza y los kilómetros de tus zapatillas.']];
+['Récords', 'records', 'Tus mejores tiempos por distancia, tus carreras con dorsal, los hitos, el progreso de cada ejercicio de fuerza y los kilómetros de tus zapatillas.']];
 const T = $('.pestanas'), foto = $('#pantalla'); let puesta = 0;
 const cual = i => (movil.matches ? 'm-' : '') + P[i][1] + '.webp';
 function pone(i, foco) {

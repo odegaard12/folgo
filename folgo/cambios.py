@@ -21,7 +21,7 @@ def corregir(d):
         raise Fallo(400, "Petición no válida")
     limpio = {}
     for k, v in cambios.items():
-        if v is None or (k in ("oculta", "aparte", "vista", "descarta", "incluida", "sincoche") and isinstance(v, bool)):
+        if v is None or (k in ("oculta", "aparte", "vista", "descarta", "incluida", "sincoche", "dorsal") and isinstance(v, bool)):
             limpio[k] = v
         elif k in NUMEROS and isinstance(v, (int, float)) and not isinstance(v, bool) and (0 < v or k == "km" and v == 0) and v <= NUMEROS[k]:
             limpio[k] = v
@@ -44,7 +44,19 @@ def corregir(d):
             c.execute("INSERT OR REPLACE INTO correccion VALUES(?,?,?)", (fuente, i, json.dumps(final, ensure_ascii=False)))
         else:
             c.execute("DELETE FROM correccion WHERE fuente=? AND id=?", (fuente, i))
-    unir.recalcular()
+    if limpio.keys() - {"nota", "animo", "dorsal"}:      # estas no cambian ninguna cifra ni cómo se une nada
+        unir.recalcular()
+
+
+def _dorsales(x):
+    """Varias a la vez: [[fuente, id, sí o no], ...]"""
+    if not isinstance(x, list) or not 0 < len(x) <= 1000 or not all(
+            isinstance(y, list) and len(y) == 3 and isinstance(y[0], str) and isinstance(y[1], str) and isinstance(y[2], bool) for y in x):
+        raise Fallo(400, "Lista no válida")
+    with bd.abrir() as c:
+        c.executemany("INSERT INTO correccion SELECT fuente,id,? FROM origen WHERE fuente=? AND id=? "
+                      "ON CONFLICT(fuente,id) DO UPDATE SET cambios=json_patch(cambios,excluded.cambios)",
+                      [(json.dumps({"dorsal": si}), f, i) for f, i, si in x])
 
 
 def _reglas(rs):
@@ -80,6 +92,8 @@ def _cita(x):
 
 
 def ajustar(d):
+    if "dorsales" in d:
+        _dorsales(d["dorsales"])
     if "cita" in d:
         bd.guardar("cita", d["cita"] and _cita(d["cita"]))
     if "metas" in d:

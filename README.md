@@ -23,7 +23,7 @@ Junta Strava, intervals.icu, Hevy y el zip de tu reloj en un panel personal, en 
 - **Ve cuándo se equivoca el reloj:** te ofrece quitar un tramo en coche, respeta lo que recortaste en Strava, dibuja con puntos lo que hiciste sin GPS y no cuenta las noches a medias. Lo que quites se puede deshacer.
 - **Dibuja tu año en un círculo** que se recorre con el dedo, y lo convierte en seis láminas para compartir sin mapas ni datos de salud.
 - **Guarda cada entreno entero:** ruta coloreada por pulso, ritmo o altitud, zonas, parciales, series de fuerza, las otras veces que hiciste esa misma ruta y, si quieres, una nota tuya.
-- **Te cuenta lo que no se ve en una lista:** cómo amaneces después de cada deporte, qué tiempo podrías hacer en tu próxima carrera y cuántos kilómetros llevan tus zapatillas.
+- **Te cuenta lo que no se ve en una lista:** cómo amaneces después de cada deporte, si vas a más en tus carreras con dorsal, qué tiempo podrías hacer en la próxima y cuántos kilómetros llevan tus zapatillas.
 - **Es tuyo.** Un solo dueño, sin cuentas, sin estadísticas y sin código de terceros. Solo lee: nunca cambia nada en tus servicios.
 
 | | |
