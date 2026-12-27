@@ -221,13 +221,39 @@ class Archivos(unittest.TestCase):
         d = [{"startTime": T0 * 1000, "totalTime": 600000, "totalDistance": 1950, "totalCalories": 120000, "sportType": 4,
               "timeZone": "+0200", "attribute": f"HW_EXT_TRACK_DETAIL@is{track}&&HW_EXT_TRACK_SIMPLIFY@is{{}}"},
              {"startTime": (T0 + 90000) * 1000, "timeZone": "+0100", "detailData": "",
-              "summaryData": json.dumps({"totalTime": 1200000, "sportType": 5, "totalDistance": 1500})}]
+              "summaryData": json.dumps({"totalTime": 1200000, "sportType": 5, "totalDistance": 1500})},
+             {"startTime": (T0 + 180000) * 1000, "timeZone": "+0100", "detailData": "", "subType": 224,
+              "summaryData": json.dumps({"totalTime": 5400000, "sportType": 224, "trackType": 5})},
+             {"startTime": (T0 + 270000) * 1000, "timeZone": "+0100", "detailData": "", "subType": 4,
+              "summaryData": json.dumps({"totalTime": 21600000, "sportType": 258, "trackType": 4, "totalDistance": 3000, "avgHeartRate": 0})}]
         self.importa("h.zip", hacer_zip({"Motion path detail data & description/motion path detail data.json": json.dumps(d)}, "k"), "k")
-        a, b = self.filas()
+        a, b, p = self.filas()              # la «carrera» de seis horas del móvil no entra
+        self.assertEqual(p["deporte"], "Padel")
         self.assertEqual((a["inicio"], a["deporte"], a["km"], a["kcal"], a["pulso"], a["pulso_max"]),
                          ("2026-01-01T12:00:00", "Run", 1.95, 120, 132, 134))
         self.assertTrue(a["traza"])
         self.assertEqual((b["deporte"], b["seg"]), ("Walk", 1200))
+
+    def test_huawei_dias(self):
+        ini = 1767308400000                         # 2 de enero a las 00:00 en +0100
+        def p(clave, minuto, valor="", dura=1):
+            t = ini + minuto * 60000
+            return {"timeZone": "+0100", "samplePoints": [{"key": clave, "startTime": t, "endTime": t + dura * 60000, "value": json.dumps(valor)}]}
+        S = "PROFESSIONAL_SLEEP_"
+        uno = [p(S + "SHALLOW", m) for m in range(-60, 200)] + [p(S + "SHALLOW", 10), p(S + "WAKE", 200), p(S + "NOON", 960, dura=30)]
+        dos = [p(S + "DEEP", 201, dura=60), p(S + "DREAM", 261, dura=40), {"samplePoints": None},
+               *(p("HEART_RATE_VARIABILITY", m, {"heartRateVariabilityRMSSD": v}) for m, v in ((60, 70), (70, 81), (80, 70), (90, 81), (1500, 99), (100, 75.5))),
+               p("RESTING_HEART_RATE", 700, {"restBpm": 55}), p("RESTING_HEART_RATE", 300, {"restBpm": 61}),
+               p("SPORT_GOAL_ACHIEVEMENT_DATA", 0, {"stepUserValue": 5000})]
+        mov = [{"recordDay": 20260102, "sportDataUserData": [{"deviceCode": 1, "sportBasicInfos": [{"steps": 4000}, {"steps": 3000}]},
+                                                              {"deviceCode": 2, "sportBasicInfos": [{"steps": 6500}]}]}]
+        c = "Health detail data & description/health detail data"
+        r = self.importa("h.zip", hacer_zip({f"{c}1_0.json": json.dumps(uno), f"{c}2_0.json": json.dumps(dos),
+                                             "Sport per minute merged data & description/sport per minute merged data2.json": json.dumps(mov)}))
+        self.assertEqual((r["dias"], r["errores"]), (1, 1))
+        d = self.dia("2026-01-02")
+        self.assertEqual((d["ligero"], d["profundo"], d["rem"], d["sueno"]), (15600, 3600, 2400, 21600), "ni siesta, ni despierto, ni repetidos")
+        self.assertEqual((d["hrv"], d["reposo"], d["pasos"]), (75.5, 55, 7000))
 
     def test_garmin_y_zip_dentro_de_zip(self):
         resumen = [{"summarizedActivitiesExport": [{"name": "Prueba", "activityType": "trail_running", "startTimeGmt": T0 * 1000.0,

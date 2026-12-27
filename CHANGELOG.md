@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.7.6 (27/12/2026)
+
+- El zip de Huawei Salud trae ya el sueño por fases, el HRV, el pulso en reposo y los pasos. Comprobado con una exportación real.
+- Los entrenos de ese zip llegan con su deporte (pádel, pilates, fuerza, fútbol) y no entran los que el móvil apunta solo al contar pasos.
+
 ## 1.7.5 (27/12/2026)
 
 - El espacio que se cuela al pegar la contraseña, una clave o el código desaparece de la casilla al momento.

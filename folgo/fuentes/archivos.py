@@ -371,7 +371,7 @@ def garmin_dias(d):
 
 # --- Huawei --------------------------------------------------------------------------------------
 HUAWEI_DEPORTE = {2: "Hike", 3: "Ride", 4: "Run", 5: "Walk", 101: "VirtualRun", 102: "Swim", 103: "VirtualRide", 104: "Swim",
-                  118: "TrailRun", 145: "Crossfit", 262: "Swim", 282: "Hike"}
+                  108: "Soccer", 115: "Pilates", 118: "TrailRun", 140: "WeightTraining", 224: "Padel", 145: "Crossfit", 262: "Swim", 282: "Hike"}
 
 
 def _trozos_json(f):
@@ -404,6 +404,58 @@ def _trozos_json(f):
             raise ValueError("registro demasiado grande")
 
 
+def _desfase_huawei(a):
+    z = re.fullmatch(r"([+-])(\d\d)(\d\d)", str(a.get("timeZone") or ""))
+    return (int(z[2]) * 3600 + int(z[3]) * 60) * (-1 if z[1] == "-" else 1) if z else None
+
+
+HUAWEI_FASE = {"PROFESSIONAL_SLEEP_SHALLOW": "ligero", "PROFESSIONAL_SLEEP_DEEP": "profundo", "PROFESSIONAL_SLEEP_DREAM": "rem"}
+
+
+class HuaweiDias:
+    """Huawei da el sueño minuto a minuto y reparte un mismo día entre varios ficheros: se junta todo y se suma al final."""
+    def __init__(self):
+        self.fases, self.hrv, self.reposo, self.pasos = {}, {}, {}, {}
+
+    def salud(self, x):
+        desfase = _desfase_huawei(x) or 0
+        for p in x["samplePoints"]:
+            clave, ini = p.get("key"), p["startTime"] / 1000
+            local = datetime.fromtimestamp(ini + desfase, UTC)
+            dia = local.date().isoformat()
+            if clave in HUAWEI_FASE:                    # las siestas y los ratos despierto llevan otra clave y no suman
+                noche = self.fases.setdefault((local + timedelta(hours=6)).date().isoformat(), {})    # la noche es del día en que te levantas
+                for m in range(int(ini // 60), min(int(p["endTime"] / 60000), int(ini // 60) + 1440)):
+                    noche[m] = HUAWEI_FASE[clave]
+            elif clave == "HEART_RATE_VARIABILITY":
+                if 0 < (v := json.loads(p["value"])["heartRateVariabilityRMSSD"]) < 400:
+                    self.hrv.setdefault(dia, {})[ini] = v
+            elif clave == "RESTING_HEART_RATE":
+                if 25 < (v := json.loads(p["value"])["restBpm"]) < 150:
+                    self.reposo[dia] = max(self.reposo.get(dia, (0, 0)), (ini, v))      # el último del día es el definitivo
+            elif clave == "SPORT_GOAL_ACHIEVEMENT_DATA":
+                self._pasos(dia, json.loads(p["value"]).get("stepUserValue"))
+
+    def movimiento(self, x):
+        por = {}
+        for u in x["sportDataUserData"]:
+            por[u.get("deviceCode")] = por.get(u.get("deviceCode"), 0) + sum(_num(q.get("steps")) or 0 for q in u.get("sportBasicInfos") or ())
+        d = str(x["recordDay"])
+        self._pasos(f"{d[:4]}-{d[4:6]}-{d[6:]}", max(por.values(), default=0))
+
+    def _pasos(self, dia, n):
+        self.pasos[dia] = max(self.pasos.get(dia, 0), _num(n) or 0)     # móvil y reloj cuentan los mismos pasos: vale el que más vio
+
+    def dias(self):
+        for dia in sorted({*self.fases, *self.hrv, *self.reposo, *self.pasos}):
+            f = {"dia": dia, "pasos": self.pasos.get(dia), "reposo": self.reposo.get(dia, (0, None))[1]}
+            if len(h := self.hrv.get(dia, ())) >= 5:      # una medida suelta no dice nada del día
+                f["hrv"] = sum(h.values()) / len(h)
+            if n := list(self.fases.get(dia, {}).values()):
+                f |= {"sueno": 60 * len(n), **{k: 60 * n.count(k) for k in ("ligero", "profundo", "rem")}}
+            yield f
+
+
 def huawei_entrenos(registros):
     for a in registros:
         if not isinstance(a, dict) or not _num(a.get("startTime")):
@@ -411,12 +463,13 @@ def huawei_entrenos(registros):
         resumen = a.get("summaryData")
         if isinstance(resumen, str):
             a = {**json.loads(resumen), **a}
+        if a.get("trackType") == 4 and not a.get("avgHeartRate"):
+            continue                       # el móvil contando pasos por su cuenta: llega a dar «carreras» de seis horas
         ini = _num(a["startTime"]) / 1000
-        z = re.fullmatch(r"([+-])(\d\d)(\d\d)", str(a.get("timeZone") or ""))
-        desfase = (int(z[2]) * 3600 + int(z[3]) * 60) * (-1 if z[1] == "-" else 1) if z else None
+        desfase = _desfase_huawei(a)
         texto = a.get("detailData") or re.sub(r"^HW_EXT_TRACK_DETAIL@is", "", str(a.get("attribute") or "").split("&&")[0])
         kcal = (_num(a.get("totalCalories")) or 0) / 1000
-        yield _actividad(ini, HUAWEI_DEPORTE.get(_ent(a.get("sportType")), "Workout"), _hitrack(texto, ini), desfase,
+        yield _actividad(ini, HUAWEI_DEPORTE.get(_ent(a.get("subType") or a.get("sportType")), "Workout"), _hitrack(texto, ini), desfase,
                          seg=(_num(a.get("totalTime")) or 0) / 1000 or None, km=(_num(a.get("totalDistance")) or 0) / 1000 or None,
                          total=((_num(a.get("endTime")) or 0) / 1000 - ini) if a.get("endTime") else None,
                          kcal=kcal or None, aparato="Huawei")
@@ -498,6 +551,7 @@ class Importacion:
     def __init__(self, avisa=lambda r: None):
         self.r = {"leidos": 0, "actividades": 0, "nuevas": 0, "dias": 0, "ignorados": 0, "errores": 0}
         self.avisa, self.total, self.nombres, self.tanda, self.suelto = avisa, 0, {}, [], False
+        self.huawei = HuaweiDias()
 
     # guardar
     def _acts(self, pares, titulo=None):
@@ -582,6 +636,14 @@ class Importacion:
                 for par in self._una_a_una(huawei_entrenos, _trozos_json(f)):
                     self._acts([par])
                 return True
+            for donde, suma in (("health detail data", self.huawei.salud), ("sport per minute merged data", self.huawei.movimiento)):
+                if donde in base:
+                    for x in _trozos_json(f):
+                        try:
+                            suma(x)
+                        except Exception:
+                            self.r["errores"] += 1
+                    return True
             for clave, lee, guarda in (("summarizedactivities", garmin_entrenos, self._acts), ("sleepdata", garmin_dias, self._dias),
                                        ("udsfile", garmin_dias, self._dias)):
                 if clave in base:
@@ -703,6 +765,7 @@ def importar(ruta, nombre, clave=None, avisa=lambda r: None):
             imp.suelto = True
             imp.fichero(nombre, f, tam)
     imp.guarda()
+    imp._dias(imp.huawei.dias())
     r = imp.r
     if not r["actividades"] and not r["dias"]:
         raise NoSirve("No he encontrado entrenos ni días en ese fichero." if not r["errores"] else "No he podido leer ese fichero.")

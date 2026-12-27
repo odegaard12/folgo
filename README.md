@@ -78,7 +78,7 @@ Desde junio de 2026 Strava exige suscripción para conectar aplicaciones propias
 ## Límites
 
 - Strava deja 1.000 lecturas al día. Las calorías y las mejores marcas se piden poco a poco, así que un historial largo tarda unas horas en completarse.
-- El sueño de Huawei todavía no se lee, y el zip de Amazfit está sin comprobar con uno real.
+- El zip de Amazfit está sin comprobar con uno real.
 - Los consejos son orientativos y no sustituyen a un médico.
 - Es un proyecto independiente: no pertenece a Strava, intervals.icu, Hevy ni a ninguna marca de relojes.
 

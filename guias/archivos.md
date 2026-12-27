@@ -8,7 +8,7 @@ Desde **Datos → Importar archivos** puedes soltar entrenos sueltos (FIT, TCX, 
 | Garmin | sí | sí | sí | exportación real |
 | Strava | sí | sí | | exportación real |
 | Xiaomi (Mi Fitness) | sí | no vienen | sí, y peso | exportación real |
-| Huawei Salud | sí | sí | todavía no | documentación de terceros |
+| Huawei Salud | sí | sí | sí, y HRV | exportación real |
 | Amazfit (Zepp) | sí | no vienen | sueño y pasos | sin comprobar |
 
 Lo importado completa lo que falta y nunca pisa lo que llega de Strava, intervals.icu o Hevy. Importar dos veces lo mismo no duplica nada. El archivo subido se borra al terminar y la clave no se guarda.
