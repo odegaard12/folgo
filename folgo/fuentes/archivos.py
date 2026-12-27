@@ -411,16 +411,23 @@ def _desfase_huawei(a):
 
 HUAWEI_FASE = {"PROFESSIONAL_SLEEP_SHALLOW": "ligero", "PROFESSIONAL_SLEEP_DEEP": "profundo", "PROFESSIONAL_SLEEP_DREAM": "rem"}
 
+HUAWEI_CLAVES = {*HUAWEI_FASE, "PROFESSIONAL_SLEEP_WAKE", "PROFESSIONAL_SLEEP_NOON", "HEART_RATE_VARIABILITY", "RESTING_HEART_RATE",
+                 "SPORT_GOAL_ACHIEVEMENT_DATA"}
+
 
 class HuaweiDias:
     """Huawei da el sueño minuto a minuto y reparte un mismo día entre varios ficheros: se junta todo y se suma al final."""
     def __init__(self):
         self.fases, self.hrv, self.reposo, self.pasos = {}, {}, {}, {}
+        self.sirve = False              # si el fichero que se está leyendo trae algo de esto
 
     def salud(self, x):
         desfase = _desfase_huawei(x) or 0
         for p in x["samplePoints"]:
             clave, ini = p.get("key"), p["startTime"] / 1000
+            if clave not in HUAWEI_CLAVES:
+                continue
+            self.sirve = True
             local = datetime.fromtimestamp(ini + desfase, UTC)
             dia = local.date().isoformat()
             if clave in HUAWEI_FASE:                    # las siestas y los ratos despierto llevan otra clave y no suman
@@ -638,7 +645,10 @@ class Importacion:
                 return True
             for donde, suma in (("health detail data", self.huawei.salud), ("sport per minute merged data", self.huawei.movimiento)):
                 if donde in base:
-                    for x in _trozos_json(f):
+                    self.huawei.sirve = False
+                    for i, x in enumerate(_trozos_json(f)):
+                        if i == 200 and donde[0] == "h" and not self.huawei.sirve:
+                            return False          # cada fichero trae un solo tipo de dato: el pulso por minuto son cientos de megas que no se usan
                         try:
                             suma(x)
                         except Exception:

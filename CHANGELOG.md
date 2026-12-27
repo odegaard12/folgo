@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.7.7 (27/12/2026)
+
+- Una exportación grande de Huawei se lee varias veces más rápido: los datos por minuto que Folgo no usa se saltan.
+- Cuerpo ya no falla si solo has traído sueño o pasos y ningún entreno, y te dice dónde están tus noches si son antiguas.
+
 ## 1.7.6 (27/12/2026)
 
 - El zip de Huawei Salud trae ya el sueño por fases, el HRV, el pulso en reposo y los pasos. Comprobado con una exportación real.

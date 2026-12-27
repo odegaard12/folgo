@@ -248,9 +248,12 @@ class Archivos(unittest.TestCase):
         mov = [{"recordDay": 20260102, "sportDataUserData": [{"deviceCode": 1, "sportBasicInfos": [{"steps": 4000}, {"steps": 3000}]},
                                                               {"deviceCode": 2, "sportBasicInfos": [{"steps": 6500}]}]}]
         c = "Health detail data & description/health detail data"
-        r = self.importa("h.zip", hacer_zip({f"{c}1_0.json": json.dumps(uno), f"{c}2_0.json": json.dumps(dos),
+        siesta = [p(S + "NOON", 900)] * 250 + [p(S + "WAKE", 262)]       # empieza sin nada que sumar, pero es de sueño
+        dos = siesta + dos
+        pulso = [p("DYNAMIC_HEART_RATE", m, {"bpm": 60}) for m in range(400)] + [{"samplePoints": None}]     # ni se llega a leer
+        r = self.importa("h.zip", hacer_zip({f"{c}0_0.json": json.dumps(pulso), f"{c}1_0.json": json.dumps(uno), f"{c}2_0.json": json.dumps(dos),
                                              "Sport per minute merged data & description/sport per minute merged data2.json": json.dumps(mov)}))
-        self.assertEqual((r["dias"], r["errores"]), (1, 1))
+        self.assertEqual((r["dias"], r["errores"], r["ignorados"]), (1, 1, 1))
         d = self.dia("2026-01-02")
         self.assertEqual((d["ligero"], d["profundo"], d["rem"], d["sueno"]), (15600, 3600, 2400, 21600), "ni siesta, ni despierto, ni repetidos")
         self.assertEqual((d["hrv"], d["reposo"], d["pasos"]), (75.5, 55, 7000))

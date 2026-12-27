@@ -206,6 +206,7 @@ export function tendencias(m, ir) {
 const QUE = { libre: 'un día sin entreno', raqueta: 'jugar', correr: 'correr', caminar: 'caminar', bici: 'la bici', suave: 'pilates o yoga', agua: 'el agua', fuerza: 'la fuerza', otros: 'otros deportes', tarde: 'entrenar desde las 20\u00a0h' };
 const lista = l => new Intl.ListFormat('es', { type: 'disjunction' }).format(l);
 function manana() {
+  if (!D.acts.length) return '';
   const n0 = Math.max(NHOY - 364, num(D.acts[0].t), num(D.bienestar[0].dia)), N = NHOY - n0 + 1; if (N < 60) return '';
   const B = Array.from({ length: N }, (_, i) => D.bien.get(iso(n0 + i))), C = [['Sueño', b => sueno(b) / 60, 'min', 0], ['HRV', b => b?.hrv, 'ms', 1], ['Reposo', b => b?.reposo, 'ppm', 1]].map(([n, f, u, d]) => {
     const v = B.map(b => f(b) || null); return { n, u, d, r: v.map((x, i) => { const w = v.slice(Math.max(0, i - 14), i + 15).filter(Boolean); return x && w.length > 9 ? x - media(w) : null }) };
@@ -218,13 +219,13 @@ function manana() {
 }
 
 export function cuerpo(m) {
-  if (!D.bienestar.length) return pon(m, h`<section><h1>Cuerpo</h1><p class="lema nota" style="margin:16px 0 24px">Aquí verás el sueño, la HRV, el pulso en reposo, los pasos y el peso. Llegan de intervals.icu o del zip de Garmin, Xiaomi o Amazfit.</p><a class="boton lleno" href="#datos">Traer mis datos</a></section>`);
+  if (!D.bienestar.length) return pon(m, h`<section><h1>Cuerpo</h1><p class="lema nota" style="margin:16px 0 24px">Aquí verás el sueño, la HRV, el pulso en reposo, los pasos y el peso. Llegan de intervals.icu o del zip de Garmin, Xiaomi, Huawei o Amazfit.</p><a class="boton lleno" href="#datos">Traer mis datos</a></section>`);
   const pinta = () => {
     const d0 = RANGOS[est.rango] ? [inicio(), D.bienestar[0].dia].sort()[1] : D.bienestar[0].dia, x = dias(d0, HOY), B = x.map(k => D.bien.get(k)), v = k => B.map(b => b?.[k] > 0 ? b[k] : null), H = s => s && s / 3600, hay = k => v(k).some(Boolean);
     const fases = B.some(b => b?.profundo || b?.rem || b?.ligero), s = B.map(sueno), cortas = B.filter(b => b?.sueno > 0 && b.sueno < 14400).length, hrv = v('hrv'), m7 = suaviza(hrv, 7);
     const hv = dias(iso(num(d0) - 59), HOY).map(k => D.bien.get(k)?.hrv), ba = x.map((_, i) => { const w = hv.slice(i, i + 60).filter(q => q > 0); if (w.length < 14 || !hv.slice(i + 53, i + 60).some(q => q > 0)) return null; const q = media(w), sd = Math.sqrt(media(w.map(y => (y - q) ** 2))); return [q - sd, q + sd] });
     const cab = (t, p, val) => h`<div class="cab"><h2>${t}</h2><span class="gris">${val}</span>${p ? h`<p>${p}</p>` : ''}</div>`, M = (a, f) => { const q = a.filter(y => y != null); return q.length ? 'media ' + f(media(q)) : '' };
-    pon(m, h`<section><div class="cab"><h1>Cuerpo</h1>${modos('Rango', Object.keys(RANGOS), est.rango)}</div>${cab('Sueño', cortas ? cortas === 1 ? 'Una noche de menos de 4 h no se cuenta: casi siempre es que el reloj no la grabó entera.' : `${cortas} noches de menos de 4 h no se cuentan: casi siempre es que el reloj no las grabó enteras.` : '', M(s, hm))}${s.some(Boolean) ? h`<div id="su"></div>` : h`<p class="nota">Sin noches grabadas en este rango.</p>`}</section>
+    pon(m, h`<section><div class="cab"><h1>Cuerpo</h1>${modos('Rango', Object.keys(RANGOS), est.rango)}</div>${cab('Sueño', cortas ? cortas === 1 ? 'Una noche de menos de 4 h no se cuenta: casi siempre es que el reloj no la grabó entera.' : `${cortas} noches de menos de 4 h no se cuentan: casi siempre es que el reloj no las grabó enteras.` : '', M(s, hm))}${s.some(Boolean) ? h`<div id="su"></div>` : h`<p class="nota">Sin noches grabadas en este rango.${(u => u ? ` La última que hay es del ${fecha(u.dia)}: elige «Todo» para verla.` : '')(D.bienestar.findLast(sueno))}</p>`}</section>
 ${hay('hrv') ? h`<section>${cab('Variabilidad del pulso (HRV)', 'La franja es tu rango normal de 60 días. Compárate solo contigo, y con cuidado si cambiaste de reloj.', M(hrv, q => nf(q) + ' ms'))}<div id="hr"></div></section>` : ''}
 ${hay('reposo') || hay('pasos') ? h`<section class="${hay('reposo') && hay('pasos') ? 'dos' : ''}">${hay('reposo') ? h`<div>${cab('Pulso en reposo', '', M(v('reposo'), q => nf(q) + ' ppm'))}<div id="re"></div></div>` : ''}${hay('pasos') ? h`<div>${cab('Pasos', '', M(v('pasos'), nf))}<div id="pa"></div></div>` : ''}</section>` : ''}${B.filter(b => b?.peso).length > 1 ? h`<section>${cab('Peso', '', (() => { const p = B.filter(b => b?.peso), a = p[0], z = p.at(-1), c = z.peso - a.peso; return `${nf(z.peso, 1)} kg, ${Math.abs(c) < .05 ? 'igual' : `${nf(Math.abs(c), 1)} ${c > 0 ? 'más' : 'menos'}`} que el ${corta(a.dia)}${a.dia.slice(0, 4) === HOY.slice(0, 4) ? '' : ' de ' + a.dia.slice(0, 4)}` })())}<div id="pe"></div></section>` : ''}${manana()}`);
     const fh = q => hm(q * 3600), et = (n, c, k) => ({ n, color: c, tipo: 'barra', y: B.map((b, i) => s[i] ? H(b[k]) : 0) }), otro = { n: 'Sin fases', color: 'var(--otros)', tipo: 'barra', y: B.map((b, i) => s[i] && !(b.profundo || b.rem || b.ligero) ? H(s[i]) : 0) };
@@ -465,7 +466,7 @@ async function sube(archivos, recarga) {
     } catch (e) { api('/api/importar/cancelar', {}).catch(() => {}); mal.push(archivos.length > 1 ? `${f.name}: ${e.message}` : e.message) }
   }
   removeEventListener('beforeunload', aviso);
-  Q.fase = 'nada'; Q.dice = [algo ? resumen(T) : '', ...mal].filter(Boolean).join(' ');
+  Q.fase = 'nada'; Q.dice = [algo ? resumen(T) + (T.dias ? ' Los días están en Cuerpo.' : '') : '', ...mal].filter(Boolean).join(' ');
   if (algo) recarga(); else verImporta();
 }
 import { DEP } from './util.js';
