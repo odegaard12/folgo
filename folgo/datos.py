@@ -117,7 +117,7 @@ def detalle(i):
         origenes = json.loads(a["origenes"])
         # la fuente puede haberla borrado hace un momento y estar aún sin recalcular
         filas = [dict(r) for f, x in origenes if (r := c.execute("SELECT * FROM origen WHERE fuente=? AND id=?", (f, x)).fetchone())]
-        guardado = {(f, x): c.execute("SELECT resumen,series,fin,metros FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
+        guardado = {(f, x): c.execute("SELECT resumen,series,fin,metros,coche FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
                     for f, x in origenes}
         veces = parecidas(c, a)
         corregido = [[f, x, ks] for f, x in origenes if (r := c.execute("SELECT cambios FROM correccion WHERE fuente=? AND id=?", (f, x)).fetchone())
@@ -129,11 +129,13 @@ def detalle(i):
             if max(del_dia, key=lambda r: r["seg"] or 0)["id"] == i:
                 ejercicios = [[r[0], json.loads(r[1])] for r in c.execute(
                     "SELECT ejercicio,series FROM fuerza WHERE dia=? AND series IS NOT NULL ORDER BY rowid", (a["inicio"][:10],))]
-    series, parciales, aviso = None, [], None
+    series, parciales, aviso, coche = None, [], None, []
     for g in guardado.values():          # lo guardado va antes que gastar consultas
         if g and g["resumen"]:
             parciales = parciales or json.loads(g["resumen"])["parciales"]
         if g and g["series"] and not se_paso(g["fin"], g["metros"], filas and filas[0]["total"], a["km"]):
+            if not series and g["coche"] and "coche" in json.loads(a["dudas"]):
+                coche = json.loads(g["coche"])
             series = series or json.loads(g["series"])
     for f, x in guardado:
         if series:
@@ -154,5 +156,5 @@ def detalle(i):
     for o in filas:
         o["traza"] = bool(o["traza"])
         o["sigue"] = se_paso(o["total"], (o["km"] or 0) * 1000, filas[0]["total"], filas[0]["km"])
-    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido,
+    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido, "coche": coche,
             "aviso": None if series else aviso}

@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import bd
 from .deportes import CON_DISTANCIA, GENERICO, SIN_DISTANCIA, aplicar_reglas, compatibles, familia
-from .rutas import elegir, se_paso
+from .rutas import elegir, en_coche, se_paso
 
 PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
@@ -122,13 +122,17 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
         vs = [_dura(f) if k == "seg" else f[k] for f in fiables if f[k]]
         if len(vs) > 1 and (max(vs) - min(vs)) / max(vs) > DUDA:
             dudas.append(k)
+    if familia(dep) in ("caminar", "correr"):       # manda la primera grabación que valga: si Strava ya está recortada, no hay nada que avisar
+        g = next((f for f in filas if f.get("coche") is not None and not se_paso(f["fin"], f["metros"], p["total"], a["km"])), None)
+        if g and g["coche"]:
+            dudas.append("coche")
     for c in reversed(a_mano):               # la última es la del registro principal, que es donde escribe la ficha
         for k, v in c.items():
             if k == "oculta" and v:
                 return None
             if k in a and k != "id":
                 a[k] = v
-                dudas = [d for d in dudas if d != k]
+                dudas = [d for d in dudas if d != k and (d, k) != ("coche", "km")]
             if k == "vista" and v:
                 dudas = []
     a["origenes"] = [[f["fuente"], f["id"]] for f in filas]
@@ -140,7 +144,7 @@ def _latidos():
     """Segundos en cada pulsación, y hasta dónde llega cada serie. Una sola vez: así las zonas no obligan a releerlas enteras."""
     with bd.abrir() as c:
         nuevas = []
-        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND (latidos IS NULL OR fin IS NULL)"):
+        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND (latidos IS NULL OR coche IS NULL)"):
             s, h = json.loads(r["series"]), {}
             t, p = s.get("time") or [], s.get("heartrate") or []
             for i in range(1, min(len(t), len(p))):
@@ -148,8 +152,9 @@ def _latidos():
                 if p[i] and 0 < dt < 300:      # un corte más largo es una pausa
                     h[round(p[i])] = h.get(round(p[i]), 0) + dt
             m = [x for x in s.get("distance") or [] if x is not None]
-            nuevas.append((json.dumps(h), t[-1] if t else 0, m[-1] - m[0] if m else None, r["fuente"], r["id"]))
-        c.executemany("UPDATE detalle SET latidos=?,fin=?,metros=? WHERE fuente=? AND id=?", nuevas)
+            nuevas.append((json.dumps(h), t[-1] if t else 0, m[-1] - m[0] if m else None,
+                           json.dumps(en_coche(t, s.get("distance") or [])), r["fuente"], r["id"]))
+        c.executemany("UPDATE detalle SET latidos=?,fin=?,metros=?,coche=? WHERE fuente=? AND id=?", nuevas)
 
 
 def recalcular():
@@ -162,6 +167,10 @@ def _recalcular():
     reglas, manda = bd.leer("reglas", []), bd.leer("manda")
     with bd.abrir() as c:
         filas = [dict(r) for r in c.execute("SELECT * FROM origen")]
+        tras = {(r[0], r[1]): {"fin": r[2], "metros": r[3], "coche": json.loads(r[4])} for r in c.execute(
+            "SELECT fuente,id,fin,metros,coche FROM detalle WHERE latidos IS NOT NULL")}
+        for f in filas:
+            f.update(tras.get((f["fuente"], f["id"]), {}))
         corr = {(r["fuente"], r["id"]): json.loads(r["cambios"]) for r in c.execute("SELECT * FROM correccion")}
         aparte = {k for k, v in corr.items() if v.get("aparte")}
         grupos = agrupar([f for f in filas if not corr.get((f["fuente"], f["id"]), {}).get("descarta")], aparte)

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.12 (27/12/2026)
+
+- Folgo detecta si en una caminata o una carrera el reloj siguió grabando en el coche. Lo avisa en la ficha y en Datos, Revisar, y con un toque descuenta esos kilómetros y minutos. Si no era el coche, se dice y no vuelve a salir.
+
 ## 1.7.11 (27/12/2026)
 
 - Strava no recalcula las calorías al recortar una actividad: un paseo de media hora se quedaba con las de toda la grabación. Folgo cuenta ahora solo la parte que toca. Si las has corregido a mano, manda lo tuyo.

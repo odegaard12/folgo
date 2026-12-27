@@ -50,6 +50,34 @@ def se_paso(fin, metros, total, km):
     return bool(total and fin and fin > 1.1 * total + 120 or km and metros and metros / 1000 > 1.25 * km + .3)
 
 
+def en_coche(t, m):
+    """Tramos demasiado rápidos para ir a pie: [segundo en que empieza, en que acaba, metros]. Sirve para andar y correr, no para la bici."""
+    p = [(x, y) for x, y in zip(t, m) if x is not None and y is not None]
+    tramos, i, lento = [], 0, lambda a, b: b[1] - a[1] < 6.1 * (b[0] - a[0])
+    for j in range(len(p)):
+        while i < j and p[j][0] - p[i + 1][0] >= 60:
+            i += 1
+        dt = p[j][0] - p[i][0]
+        if 60 <= dt < 180 and (p[j][1] - p[i][1]) / dt > 6.1:      # 22 km/h de media durante un minuto
+            if tramos and i <= tramos[-1][1]:
+                tramos[-1][1] = j
+            else:
+                tramos.append([i, j])
+    sale = []
+    for i, j in tramos:
+        while i < j and lento(p[i], p[i + 1]):         # la ventana coge algo de paseo por cada lado
+            i += 1
+        while i < j and lento(p[j - 1], p[j]):
+            j -= 1
+        if i == j:
+            continue
+        seg, metros = p[j][0] - p[i][0], p[j][1] - p[i][1]
+        salto = max(b[1] - a[1] for a, b in zip(p[i:j], p[i + 1:j + 1]))
+        if seg >= 120 and metros >= 800 and salto < metros / 3:    # un salto grande es el GPS, que se había perdido
+            sale.append([round(p[i][0]), round(p[j][0]), round(metros)])
+    return sale
+
+
 def _muestra(p, lat):
     """Puntos repartidos por igual a lo largo del recorrido, en metros. Las dos rutas usan la misma `lat`."""
     if len(p) < 2:

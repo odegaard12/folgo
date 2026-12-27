@@ -559,6 +559,43 @@ class Novedades11(unittest.TestCase):
         self.assertEqual(sum(datos.todo()["acts"][0]["z"]), 120)
         self.assertEqual(datos.detalle("strava-1")["series"], buena)
 
+    def test_tramo_en_coche(self):
+        from folgo.rutas import en_coche
+        def serie(*tramos):                       # (segundos, km/h), un punto cada 5 s
+            t, m = [0], [0.0]
+            for seg, v in tramos:
+                for _ in range(seg // 5):
+                    t.append(t[-1] + 5)
+                    m.append(m[-1] + v / 3.6 * 5)
+            return t, m
+        t, m = serie((1800, 4), (300, 40), (900, 4))
+        (ini, fin, metros), = en_coche(t, m)
+        self.assertAlmostEqual(ini, 1800, delta=5)
+        self.assertAlmostEqual(fin, 2100, delta=5)
+        self.assertAlmostEqual(metros, 3333, delta=60)
+        self.assertEqual(en_coche(*serie((1800, 4), (200, 19), (600, 12))), [], "corriendo rápido no es ir en coche")
+        self.assertEqual(en_coche(*serie((1800, 4), (60, 45), (600, 4))), [], "un minuto suelto no basta")
+        s = serie((600, 4), (600, 4))
+        self.assertEqual(en_coche(s[0], [x + (1500 if i > 120 else 0) for i, x in enumerate(s[1])]), [], "un salto del GPS")
+        self.assertEqual(en_coche([], []), [])
+        self.assertEqual(en_coche([0, None, 10], [0, 5, None]), [])
+
+        km = round(m[-1] / 1000, 3)
+        bd.guardar_origen([f("strava", "1", "08:00:00", "Walk", seg=3000, km=km), f("strava", "2", "12:00:00", "Ride", seg=3000, km=km)])
+        with bd.abrir() as c:
+            c.executemany("INSERT INTO detalle(fuente,id,series) VALUES('strava',?,?)", [(i, json.dumps({"time": t, "distance": m})) for i in "12"])
+        unir.recalcular()
+        q = lambda: [a["q"] for a in datos.todo()["acts"]]
+        self.assertEqual(q(), [["coche"], []], "en bici no se avisa")
+        self.assertEqual(datos.detalle("strava-1")["coche"], [[ini, fin, metros]])
+        cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"km": 3.0}})
+        self.assertEqual(q(), [[], []])
+        self.assertEqual(datos.detalle("strava-1")["coche"], [])
+        cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"km": None}})
+        self.assertEqual(q(), [["coche"], []], "al volver a lo original, vuelve el aviso")
+        cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"vista": True}})
+        self.assertEqual(q(), [[], []])
+
     def test_calorias_de_una_actividad_recortada(self):
         def kcal(p, larga, a_mano=None):
             filas = [{**f("strava", "1", "08:00:00", "Walk", seg=2200, km=2.1, kcal=p), "total": 2500},
