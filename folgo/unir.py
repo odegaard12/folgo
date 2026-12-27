@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import bd
 from .deportes import CON_DISTANCIA, GENERICO, SIN_DISTANCIA, aplicar_reglas, compatibles, familia
-from .rutas import elegir
+from .rutas import elegir, se_paso
 
 PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
@@ -100,6 +100,11 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
         de = next((_dura(f) for f in enteras if f[k]), 0)
         if _dura(p) and de > 1.25 * _dura(p):
             a[k] = round(a[k] * _dura(p) / de)
+    # al recortar una actividad, Strava deja las calorías de la grabación entera: se nota en que son las mismas
+    larga = next((f for f in filas[1:] if p["kcal"] and f["kcal"] == p["kcal"] and _dura(f) > _dura(p)
+                  and se_paso(f["total"], (f["km"] or 0) * 1000, p["total"], p["km"])), None)
+    if larga:
+        a["kcal"] = round(p["kcal"] * _dura(p) / _dura(larga))
     a["traza"] = elegir([f["traza"] for f in enteras if f["traza"]], a["km"])
     if familia(dep) in SIN_DISTANCIA:
         a["km"] = a["desnivel"] = None

@@ -559,6 +559,18 @@ class Novedades11(unittest.TestCase):
         self.assertEqual(sum(datos.todo()["acts"][0]["z"]), 120)
         self.assertEqual(datos.detalle("strava-1")["series"], buena)
 
+    def test_calorias_de_una_actividad_recortada(self):
+        def kcal(p, larga, a_mano=None):
+            filas = [{**f("strava", "1", "08:00:00", "Walk", seg=2200, km=2.1, kcal=p), "total": 2500},
+                     f("intervals", "2", "08:00:00", "Walk", seg=10000, km=5.4, kcal=larga)]
+            return unir.fundir(filas, correcciones=a_mano)["kcal"]
+        self.assertEqual(kcal(920, 920), 230, "Strava deja las de la grabación entera")
+        self.assertEqual(kcal(200, 920), 200, "ya venían recalculadas")
+        self.assertEqual(kcal(None, 920), 230)
+        self.assertEqual(kcal(920, 920, {("strava", "1"): {"kcal": 300}}), 300, "lo puesto a mano manda")
+        misma = [f("strava", "1", "08:00:00", kcal=600), f("intervals", "2", "08:00:00", kcal=600, seg=3700)]
+        self.assertEqual(unir.fundir(misma)["kcal"], 600)
+
     def test_elegir_trazado(self):
         from folgo.fuentes.archivos import codificar
         from folgo.rutas import elegir

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.11 (27/12/2026)
+
+- Strava no recalcula las calorías al recortar una actividad: un paseo de media hora se quedaba con las de toda la grabación. Folgo cuenta ahora solo la parte que toca. Si las has corregido a mano, manda lo tuyo.
+
 ## 1.7.10 (27/12/2026)
 
 - Si el reloj siguió grabando la vuelta en coche y recortaste la actividad en Strava, el mapa enseña la ruta recortada. Antes salía la del reloj, con kilómetros de más, también en Explorado y al compartir.
