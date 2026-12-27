@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.7.10 (27/12/2026)
+
+- Si el reloj siguió grabando la vuelta en coche y recortaste la actividad en Strava, el mapa enseña la ruta recortada. Antes salía la del reloj, con kilómetros de más, también en Explorado y al compartir.
+- En esos casos el pulso, el ritmo y las zonas de la ficha tampoco salen de la grabación larga: se piden a Strava, ya recortados.
+- La ficha dice qué registro siguió grabando y por eso no se usa entero.
+- El grupo «Fuerza» pasa a llamarse «Gimnasio», que es lo que es: pesas, core, HIIT y clases. Cada actividad sigue diciendo de qué tipo es.
+- Una ruta que no cuadra con los kilómetros de la actividad no se dibuja: mejor sin mapa que con uno falso.
+
 ## 1.7.9 (27/12/2026)
 
 - El mapa se puede ver por años o con los últimos 30 días, también al reproducirlo y en Explorado.

@@ -533,6 +533,44 @@ class Novedades11(unittest.TestCase):
         unir.recalcular()
         self.assertEqual(len(datos.repetidas()), 1, "un partido con GPS no es una ruta")
 
+    def test_reloj_que_siguio_grabando(self):
+        """Recortada en Strava: ni el mapa, ni el pulso, ni las zonas salen del archivo que sigue con la vuelta en coche."""
+        from folgo.fuentes.archivos import codificar
+        paseo = [(43 + i / 2000, -8) for i in range(46)]                       # 2,5 km
+        coche = paseo + [(43.0225 + i / 200, -8 + (i % 2) / 5000) for i in range(1, 60)]      # y 33 km más, sin saltos grandes
+        bd.guardar_origen([f("strava", "1", "08:00:00", "Hike", seg=2900, km=2.5, traza=codificar(paseo), pulso=110) | {"total": 4200},
+                           f("archivo", "f1", "08:00:00", "Hike", seg=6900, km=8.5, traza=codificar(coche), pulso=90)])
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series) VALUES('archivo','f1',?)",
+                      (json.dumps({"time": [0, 100, 6900], "heartrate": [100, 100, 70], "distance": [0, 200, 35000]}),))
+        unir.recalcular()
+        with bd.abrir() as c:
+            self.assertEqual(c.execute("SELECT traza FROM actividad").fetchone()[0], codificar(paseo))
+        self.assertNotIn("z", datos.todo()["acts"][0])
+        d = datos.detalle("strava-1")
+        self.assertIsNone(d["series"])
+        self.assertEqual([o["sigue"] for o in d["origenes"]], [False, True])
+        buena = {"time": [0, 60, 120], "heartrate": [110, 110, 110]}
+        with mock.patch.object(strava, "_series", return_value=(buena, False)) as pide:
+            strava._series_que_faltan("x")
+            strava._series_que_faltan("x")
+        pide.assert_called_once_with("x", "1")
+        unir.recalcular()
+        self.assertEqual(sum(datos.todo()["acts"][0]["z"]), 120)
+        self.assertEqual(datos.detalle("strava-1")["series"], buena)
+
+    def test_elegir_trazado(self):
+        from folgo.fuentes.archivos import codificar
+        from folgo.rutas import elegir
+        fino, basto = codificar([(43 + i / 2000, -8) for i in range(46)]), codificar([(43 + i / 200, -8) for i in range(6)])
+        largo = codificar([(43 + i / 200, -8) for i in range(60)])
+        self.assertEqual(elegir([basto, fino, largo], 2.6), fino, "si las dos cuadran, la más detallada")
+        self.assertEqual(elegir([basto, largo], 2.6), basto)
+        self.assertIsNone(elegir([largo], 2.6), "mejor sin ruta que con una falsa")
+        self.assertEqual(elegir([codificar([(43, -8), (43.02, -8), (43.1, -8)])], 2.3) is not None, True, "un salto suelto ya no se dibuja")
+        self.assertEqual(elegir([basto, fino], None), fino)
+        self.assertIsNone(elegir([], 5))
+
     def test_strava_pide_solo_las_series_que_faltan(self):
         bd.guardar_origen([f("strava", "1", "08:00:00", pulso=150), f("strava", "2", "12:00:00", pulso=150), f("strava", "3", "16:00:00")])
         unir.recalcular()

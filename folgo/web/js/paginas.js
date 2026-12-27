@@ -54,7 +54,7 @@ function consejo() {
   const rh = ultimos('reposo', 2)[0], r60 = ultimos('reposo', 60, NHOY - 1); if (rh && r60.length > 14) { const q = media(r60), d = Math.round(rh - q), raro = Math.abs(rh - q) >= Math.max(4, 1.5 * Math.sqrt(media(r60.map(v => (v - q) ** 2)))); if (raro && d > 0) ojo.push('El pulso en reposo está algo alto'); p += raro && d > 0 ? -1 : 0; r.push(['Reposo', nf(rh) + ' ppm', raro ? `${Math.abs(d)} ${d > 0 ? 'más' : 'menos'} de lo normal` : 'como siempre']) }
   const poco = NHOY - num(D.acts[0].t) < 14 || D.acts.filter(a => num(a.t) > NHOY - 42).length < 5; if (poco) r.shift();
   p += seg >= 5 ? -2 : seg >= 3 ? -1 : 0; const van = seg + (hechos.has(NHOY) ? 1 : 0); r.push(['Seguidos', `${van} ${van === 1 ? 'día' : 'días'}`, seg >= 5 ? 'el cuerpo pide un descanso' : seg >= 3 ? 'ya empiezan a pesar' : seg ? 'sin problema' : D.acts.some(a => num(a.t) === NHOY - 1) ? 'ayer, algo suave' : 'ayer, sin entreno']);
-  const gim = D.acts.findLast(a => a.f === 'fuerza'); const d = gim && NHOY - num(gim.t); if (d < 60) { r.push(['Fuerza', d > 1 ? `hace ${d} días` : d ? 'ayer' : 'hoy', d > 5 ? 'ya toca' : 'al día']) }
+  const gim = D.acts.findLast(a => a.f === 'fuerza'); const d = gim && NHOY - num(gim.t); if (d < 60) { r.push(['Gimnasio', d > 1 ? `hace ${d} días` : d ? 'ayer' : 'hoy', d > 5 ? 'ya toca' : 'al día']) }
   const [lleva, , hi] = habitual(); if (rel < -.3 || lleva > hi) p = Math.min(p, -1);      // muy cargado no es día de «nada te frena»
   const c = proxima(), cerca = c?.faltan > 0 && c.faltan <= 3; if (cerca) p = Math.min(p, -1);      // en los últimos días ya no se gana forma, solo cansancio
   const t = hoy.length ? ['Hoy ya has cumplido', `${hoy.length === 1 ? hoy[0].n || dep(hoy[0].s) : hoy.length + ' actividades'}, ${hm(suma(hoy, a => a.m))}. Ahora toca recuperar.`]
@@ -77,7 +77,7 @@ export function hoy(m) {
   const { t, r } = consejo(), L0 = lunes(NHOY), sem = D.acts.filter(a => num(a.t) >= L0), M = D.metas, mes = D.acts.filter(a => a.t.slice(0, 7) === HOY.slice(0, 7)), tope = Math.max(3600, ...Array.from({ length: 7 }, (_, i) => suma(sem.filter(a => num(a.t) === L0 + i), a => a.m)));
   const su = Array.from({ length: 7 }, (_, i) => sueno(D.bien.get(iso(NHOY - i)))).filter(Boolean);
   const h_ = s => hm(s).replace(/ h 00$/, ' h'), quedan = 6 - ds(NHOY), quedaMes = num(iso(num(HOY.slice(0, 8) + '01') + 31).slice(0, 8) + '01') - NHOY - 1;
-  const metas = [['Horas, semana', suma(sem, a => a.m), M.horas * 3600, h_], ['Días activos, semana', new Set(sem.map(a => a.t.slice(0, 10))).size, M.dias, nf], ['Fuerza, semana', sem.filter(a => a.f === 'fuerza').length, M.fuerza, nf],
+  const metas = [['Horas, semana', suma(sem, a => a.m), M.horas * 3600, h_], ['Días activos, semana', new Set(sem.map(a => a.t.slice(0, 10))).size, M.dias, nf], ['Gimnasio, semana', sem.filter(a => a.f === 'fuerza').length, M.fuerza, nf],
     ['Correr, mes', suma(mes.filter(a => a.f === 'correr'), a => a.km), M.correr, x => nf(x) + ' km'], ['Sueño, 7 noches', media(su), su.length ? M.sueno * 3600 : 0, h_]].filter(x => x[2] > 0);
   const [lleva, lo, hi] = habitual(), esc = Math.max(hi * 1.25, lleva * 1.05), dec = x => nf(Math.round(x / 5) * 5);
   const margen = hi ? h`<div class="margen"><p>Llevas <b>${nf(lleva)}</b> de carga. Lo habitual en ti, de ${dec(lo)} a ${dec(hi)} a la semana.</p><div aria-hidden="true"><b style="left:${lo / esc * 100}%;width:${(hi - lo) / esc * 100}%"></b><i style="width:${lleva / esc * 100}%"></i></div><p class="gris">${lleva > hi ? 'Vas por encima de lo que sueles: toca aflojar.' : lleva >= lo ? 'Ya estás en tu margen.' : quedan && (hi - lleva) / quedan > hi / 3 ? 'Será una semana suave, y no pasa nada: querer recuperarla de golpe es lo que lesiona.' : quedan ? `Hasta el domingo te caben unos ${dec(hi - lleva)} más sin pasarte.` : 'Semana suave.'}</p></div>` : '';
@@ -194,7 +194,7 @@ export function tendencias(m, ir) {
   };
   const cumplidos = () => {
     const M = D.metas, fin = lunes(NHOY), W = Array.from({ length: 12 }, (_, i) => fin - 77 + i * 7).filter(w => w + 6 >= num(D.acts[0].t)), S = W.map(w => D.acts.filter(a => { const n = num(a.t); return n >= w && n < w + 7 }));
-    const F = [['Horas', M.horas, l => suma(l, a => a.m) / 3600, 1], ['Días activos', M.dias, l => new Set(l.map(a => a.t.slice(0, 10))).size, 0], ['Fuerza', M.fuerza, l => l.filter(a => a.f === 'fuerza').length, 0], ['Horas de sueño', M.sueno, (l, w) => { const s = dias(iso(w), iso(w + 6)).map(k => sueno(D.bien.get(k))).filter(Boolean); return s.length > 2 ? media(s) / 3600 : null }, 1]].filter(q => q[1] > 0).map(([n, o, f, d]) => [n, o, d, W.map((w, i) => f(S[i], w))]).filter(q => q[3].some(Boolean));
+    const F = [['Horas', M.horas, l => suma(l, a => a.m) / 3600, 1], ['Días activos', M.dias, l => new Set(l.map(a => a.t.slice(0, 10))).size, 0], ['Gimnasio', M.fuerza, l => l.filter(a => a.f === 'fuerza').length, 0], ['Horas de sueño', M.sueno, (l, w) => { const s = dias(iso(w), iso(w + 6)).map(k => sueno(D.bien.get(k))).filter(Boolean); return s.length > 2 ? media(s) / 3600 : null }, 1]].filter(q => q[1] > 0).map(([n, o, f, d]) => [n, o, d, W.map((w, i) => f(S[i], w))]).filter(q => q[3].some(Boolean));
     pon('#cumple', F.length ? h`<ul class="cumple">${F.map(([n, o, d, v]) => { const ok = v.filter(q => q != null && q >= o).length, hay = v.filter((q, i) => q != null && (W[i] !== fin || q >= o)).length; return h`<li><span>${n}, al menos ${nf(o, 1)}</span><span class="gris">${hay ? h`<b>${ok}</b> de ${plural(hay, 'semana', 'semanas')}` : 'tu primera semana'}</span><ol>${v.map((q, i) => h`<li class="${q != null && q >= o ? 'si' : ''}" title="Semana del ${corta(iso(W[i]))}">${q == null ? '' : nf(d ? Math.floor(q * 10 + 1e-6) / 10 : q, d)}</li>`)}</ol></li>` })}</ul><p class="nota" style="margin-top:12px">Cada casilla es una semana; las rellenas, conseguidas. La última es esta, aún sin acabar.</p>` : h`<p class="nota">Pon algún objetivo en Datos y aquí verás las semanas en que lo cumples.</p>`);
   };
   const comparar = () => {
@@ -212,7 +212,7 @@ export function tendencias(m, ir) {
 /* Cómo amaneces después de cada cosa. Cada mañana se compara con las de alrededor (dos semanas antes y dos después), para que
    ni un cambio de reloj ni la época del año cuenten como efecto del deporte. Son unas 30 comparaciones a la vez: con el listón
    habitual de 2 errores típicos, 7 de cada 10 paneles sin ningún efecto enseñarían alguno; con 3,5, uno de cada 20. */
-const QUE = { libre: 'un día sin entreno', raqueta: 'jugar', correr: 'correr', caminar: 'caminar', bici: 'la bici', suave: 'pilates o yoga', agua: 'el agua', fuerza: 'la fuerza', otros: 'otros deportes', tarde: 'entrenar desde las 20\u00a0h' };
+const QUE = { libre: 'un día sin entreno', raqueta: 'jugar', correr: 'correr', caminar: 'caminar', bici: 'la bici', suave: 'pilates o yoga', agua: 'el agua', fuerza: 'el gimnasio', otros: 'otros deportes', tarde: 'entrenar desde las 20\u00a0h' };
 const lista = l => new Intl.ListFormat('es', { type: 'disjunction' }).format(l);
 function manana() {
   if (!D.acts.length) return '';
@@ -300,7 +300,7 @@ const PARTES = { fuentes: 'Fuentes', revisar: 'Revisar', objetivos: 'Objetivos',
 export async function datos(m, parte, recarga) {
   if (!PARTES[parte]) parte = 'fuentes';
   const [seg, oc] = await Promise.all([api('/api/seguridad'), api('/api/ocultas')]), dudas = D.acts.filter(a => a.q.length), unidas = D.acts.filter(a => a.o.length > 1).length, reg = suma(Object.values(D.registros), x => x);
-  const nm = { horas: 'Horas a la semana', dias: 'Días activos a la semana', fuerza: 'Fuerza a la semana', correr: 'Km corriendo al mes', sueno: 'Horas de sueño' };
+  const nm = { horas: 'Horas a la semana', dias: 'Días activos a la semana', fuerza: 'Sesiones de gimnasio a la semana', correr: 'Km corriendo al mes', sueno: 'Horas de sueño' };
   pon(m, h`<section><div class="cab"><h1>Datos</h1><button class="boton" data-ac="sincroniza" ${D.trabajando ? h`disabled` : ''}>${D.trabajando ? 'Sincronizando' : 'Sincronizar ahora'}</button></div><nav class="sub" aria-label="Apartados de Datos">${Object.entries(PARTES).map(([k, n]) => h`<a href="#datos/${k}" ${k === parte ? h`aria-current="page"` : ''}>${n}${k === 'revisar' && dudas.length ? h` <b>${dudas.length}</b>` : ''}</a>`)}</nav></section>
 <section data-p="fuentes">${fuentes()}</section>
 ${enMovil()}

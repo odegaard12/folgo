@@ -26,6 +26,30 @@ def decodificar(s, tope=None):
     return pts
 
 
+@lru_cache(4096)
+def largo(traza, km):
+    """Lo que mide el trazado tal como se dibuja: sin los saltos en coche o sin GPS (los mismos que descarta mapa.js)."""
+    p = decodificar(traza)
+    k = 111.32 * cos(radians(p[0][0])) if p else 0
+    tramos = [hypot((b[1] - a[1]) * k, (b[0] - a[0]) * 111.32) for a, b in zip(p, p[1:])]
+    return sum(d for d in tramos if d <= 1 or d <= km / 5)
+
+
+def elegir(trazas, km):
+    """El trazado que mide lo que dice la actividad. Un reloj que nadie paró sigue grabando la vuelta en coche."""
+    if not trazas or not km:
+        return max(trazas, key=len, default=None)
+    falla = {t: abs(largo(t, km) - km) for t in trazas}
+    bien = [t for t in trazas if falla[t] <= .05 * km + .1]
+    t = max(bien, key=len) if bien else min(trazas, key=falla.get)       # entre los buenos, el más detallado
+    return t if largo(t, km) <= 1.5 * km + .5 else None
+
+
+def se_paso(fin, metros, total, km):
+    """¿La grabación sigue después de acabar la actividad? Pasa al recortarla en Strava: el archivo del reloj sigue entero."""
+    return bool(total and fin and fin > 1.1 * total + 120 or km and metros and metros / 1000 > 1.25 * km + .3)
+
+
 def _muestra(p, lat):
     """Puntos repartidos por igual a lo largo del recorrido, en metros. Las dos rutas usan la misma `lat`."""
     if len(p) < 2:

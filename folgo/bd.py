@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS actividad(
   desnivel REAL, kcal INTEGER, pulso INTEGER, pulso_max INTEGER, carga REAL, traza TEXT,
   origenes TEXT NOT NULL, dudas TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS correccion(fuente TEXT, id TEXT, cambios TEXT NOT NULL, PRIMARY KEY(fuente, id));
-CREATE TABLE IF NOT EXISTS detalle(fuente TEXT, id TEXT, resumen TEXT, series TEXT, latidos TEXT,
+CREATE TABLE IF NOT EXISTS detalle(fuente TEXT, id TEXT, resumen TEXT, series TEXT, latidos TEXT, fin INTEGER, metros REAL,
   PRIMARY KEY(fuente, id));
 CREATE TABLE IF NOT EXISTS bienestar(
   dia TEXT PRIMARY KEY, sueno INTEGER, ligero INTEGER, profundo INTEGER, rem INTEGER, reposo INTEGER,
@@ -140,8 +140,12 @@ def preparar():
         if "equipo" not in [r["name"] for r in c.execute("PRAGMA table_info(origen)")]:    # bases hasta la 1.5
             c.execute("ALTER TABLE origen ADD COLUMN equipo TEXT")
             c.execute("UPDATE ajuste SET valor=json_remove(valor,'$.strava.completa') WHERE clave='estado'")   # lo rellena una pasada entera
-        # sin esto, abrir el panel leía las series enteras (casi toda la base) para llegar a esta columna
-        c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos) WHERE latidos IS NOT NULL")
+        if "fin" not in [r["name"] for r in c.execute("PRAGMA table_info(detalle)")]:       # bases hasta la 1.7
+            c.execute("ALTER TABLE detalle ADD COLUMN fin INTEGER")
+            c.execute("ALTER TABLE detalle ADD COLUMN metros REAL")
+            c.execute("DROP INDEX IF EXISTS detalle_latidos")
+        # sin esto, abrir el panel leía las series enteras (casi toda la base) para llegar a estas columnas
+        c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos,fin,metros) WHERE latidos IS NOT NULL")
 
 
 def leer(clave, defecto=None):

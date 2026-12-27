@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
 from .fuentes import Limite, SinPermiso, intervals, reducir, strava
-from .rutas import habituales, parecidas
+from .rutas import habituales, parecidas, se_paso
 
 METAS = {"horas": 6, "dias": 4, "fuerza": 2, "correr": 60, "sueno": 7.5}
 MEDIDAS = ["400m", "1K", "1 mile", "5K", "10K", "15K", "Half-Marathon", "Marathon"]
@@ -33,8 +33,9 @@ def todo():
         revisadas = c.execute("SELECT COUNT(*) FROM detalle WHERE fuente='strava' AND resumen IS NOT NULL").fetchone()[0]
         mejores = {r[0]: json.loads(r[1]) for r in c.execute(
             "SELECT id,json_extract(resumen,'$.esfuerzos') e FROM detalle WHERE fuente='strava' AND e<>'[]'")}
-        latidos = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
-            "SELECT fuente,id,latidos FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
+        total = {(r[0], r[1]): r[2] for r in c.execute("SELECT fuente,id,total FROM origen")}
+        latidos = {(r[0], r[1]): (json.loads(r[2]), r[3], r[4]) for r in c.execute(
+            "SELECT fuente,id,latidos,fin,metros FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
         aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','equipo')")}
         equipo = {r[0]: r[1] for r in c.execute("SELECT id,equipo FROM origen WHERE fuente='strava' AND equipo IS NOT NULL")}
         notas = {(r[0], r[1]): json.loads(r[2]) for r in c.execute(
@@ -52,7 +53,7 @@ def todo():
                      "n": a["nombre"] or "", "m": a["seg"] or 0, "km": a["km"] or 0, "d": round(a["desnivel"] or 0),
                      "c": a["kcal"] or 0, "p": a["pulso"] or 0, "x": a["pulso_max"] or 0,
                      "l": _carga(a, reposo, maximo), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
-        if lat := next((latidos[k] for k in map(tuple, o) if k in latidos), None):
+        if lat := next((q[0] for k in map(tuple, o) if (q := latidos.get(k)) and not se_paso(q[1], q[2], total.get(tuple(o[0])), a["km"])), None):
             acts[-1]["z"] = _zonas(lat, maximo)
         if g := next((equipo[i] for f, i in o if f == "strava" and i in equipo), None):
             acts[-1]["g"] = g
@@ -116,7 +117,7 @@ def detalle(i):
         origenes = json.loads(a["origenes"])
         # la fuente puede haberla borrado hace un momento y estar aún sin recalcular
         filas = [dict(r) for f, x in origenes if (r := c.execute("SELECT * FROM origen WHERE fuente=? AND id=?", (f, x)).fetchone())]
-        guardado = {(f, x): c.execute("SELECT resumen,series FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
+        guardado = {(f, x): c.execute("SELECT resumen,series,fin,metros FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
                     for f, x in origenes}
         veces = parecidas(c, a)
         corregido = [[f, x, ks] for f, x in origenes if (r := c.execute("SELECT cambios FROM correccion WHERE fuente=? AND id=?", (f, x)).fetchone())
@@ -132,7 +133,7 @@ def detalle(i):
     for g in guardado.values():          # lo guardado va antes que gastar consultas
         if g and g["resumen"]:
             parciales = parciales or json.loads(g["resumen"])["parciales"]
-        if g and g["series"]:
+        if g and g["series"] and not se_paso(g["fin"], g["metros"], filas and filas[0]["total"], a["km"]):
             series = series or json.loads(g["series"])
     for f, x in guardado:
         if series:
@@ -152,5 +153,6 @@ def detalle(i):
                           "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL", (f, x, json.dumps(series), f, x))
     for o in filas:
         o["traza"] = bool(o["traza"])
+        o["sigue"] = se_paso(o["total"], (o["km"] or 0) * 1000, filas[0]["total"], filas[0]["km"])
     return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido,
             "aviso": None if series else aviso}

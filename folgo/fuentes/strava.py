@@ -3,6 +3,7 @@ import base64
 import json
 
 from .. import bd, config
+from ..rutas import se_paso
 from . import Limite, SinPermiso, pedir, reducir, utc
 
 API = "https://www.strava.com/api/v3"
@@ -137,10 +138,13 @@ def _detalles(tok):
 def _series_que_faltan(tok):
     """Las zonas de pulso salen de la serie completa. Solo se pide si ningún otro registro de esa actividad la tiene."""
     with bd.abrir() as c:
-        hay = {(r[0], r[1]) for r in c.execute("SELECT fuente,id FROM detalle WHERE series IS NOT NULL")}
-        estan = {r[0] for r in c.execute("SELECT id FROM origen WHERE fuente='strava'")}
-        faltan = [o[1] for r in c.execute("SELECT origenes FROM actividad WHERE pulso IS NOT NULL ORDER BY inicio DESC")
-                  if not hay & {tuple(x) for x in json.loads(r[0])} for o in json.loads(r[0]) if o[0] == "strava" and o[1] in estan]
+        hay = {(r[0], r[1]): r[2:] for r in c.execute("SELECT fuente,id,fin,metros FROM detalle WHERE series IS NOT NULL")}
+        estan = {r[0]: r[1] for r in c.execute("SELECT id,total FROM origen WHERE fuente='strava'")}
+        # la de un reloj que siguió grabando no sirve: la buena es la de Strava, que ya está recortada
+        sirve = lambda x, i, km: x in hay and (x[0] == "strava" or not se_paso(*hay[x], estan[i], km))
+        faltan = [i for r in c.execute("SELECT origenes,km FROM actividad WHERE pulso IS NOT NULL ORDER BY inicio DESC")
+                  for f, i in json.loads(r[0]) if f == "strava" and i in estan
+                  and not any(sirve(tuple(x), i, r[1]) for x in json.loads(r[0]))]
     for i in faltan[:SERIES_POR_CICLO]:
         try:
             s, lleno = _series(tok, i)

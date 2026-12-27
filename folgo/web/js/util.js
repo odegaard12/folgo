@@ -43,7 +43,7 @@ export const suma = (l, f) => l.reduce((a, x) => a + f(x), 0), media = l => l.le
 export const ritmo = a => !a.km || !a.m || !['correr', 'caminar', 'bici', 'agua'].includes(a.f) ? '' : a.f === 'bici' ? nf(a.km / a.m * 3600, 1) + ' km/h' : reloj(a.m / a.km) + ' /km';
 
 // --- deportes
-export const FAM = { raqueta: 'Raqueta', correr: 'Correr', caminar: 'Caminar', bici: 'Bici', suave: 'Pilates y yoga', agua: 'Agua', fuerza: 'Fuerza', otros: 'Otros' };
+export const FAM = { raqueta: 'Raqueta', correr: 'Correr', caminar: 'Caminar', bici: 'Bici', suave: 'Pilates y yoga', agua: 'Agua', fuerza: 'Gimnasio', otros: 'Otros' };
 export const DEP = { Run: 'Carrera', TrailRun: 'Trail', VirtualRun: 'Cinta', Walk: 'Caminata', Hike: 'Senderismo', Ride: 'Bici', GravelRide: 'Gravel',
   MountainBikeRide: 'Bici de montaña', EBikeRide: 'Bici eléctrica', VirtualRide: 'Bici estática', Padel: 'Pádel', Tennis: 'Tenis', Squash: 'Squash',
   Badminton: 'Bádminton', Pickleball: 'Pickleball', WeightTraining: 'Fuerza', Crossfit: 'Crossfit', HighIntensityIntervalTraining: 'HIIT', Core: 'Core',

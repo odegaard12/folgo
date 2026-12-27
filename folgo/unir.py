@@ -9,6 +9,7 @@ from datetime import datetime
 
 from . import bd
 from .deportes import CON_DISTANCIA, GENERICO, SIN_DISTANCIA, aplicar_reglas, compatibles, familia
+from .rutas import elegir
 
 PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
@@ -99,7 +100,7 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
         de = next((_dura(f) for f in enteras if f[k]), 0)
         if _dura(p) and de > 1.25 * _dura(p):
             a[k] = round(a[k] * _dura(p) / de)
-    a["traza"] = max((f["traza"] or "" for f in enteras), key=len) or None
+    a["traza"] = elegir([f["traza"] for f in enteras if f["traza"]], a["km"])
     if familia(dep) in SIN_DISTANCIA:
         a["km"] = a["desnivel"] = None
     if a["km"] and (a["desnivel"] or 0) > 200 * a["km"]:
@@ -131,18 +132,19 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
 
 
 def _latidos():
-    """Segundos en cada pulsación, una sola vez por serie: así las zonas no obligan a releer las series enteras."""
+    """Segundos en cada pulsación, y hasta dónde llega cada serie. Una sola vez: así las zonas no obligan a releerlas enteras."""
     with bd.abrir() as c:
         nuevas = []
-        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND latidos IS NULL"):
+        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND (latidos IS NULL OR fin IS NULL)"):
             s, h = json.loads(r["series"]), {}
             t, p = s.get("time") or [], s.get("heartrate") or []
             for i in range(1, min(len(t), len(p))):
                 dt = t[i] - t[i - 1]
                 if p[i] and 0 < dt < 300:      # un corte más largo es una pausa
                     h[round(p[i])] = h.get(round(p[i]), 0) + dt
-            nuevas.append((json.dumps(h), r["fuente"], r["id"]))
-        c.executemany("UPDATE detalle SET latidos=? WHERE fuente=? AND id=?", nuevas)
+            m = [x for x in s.get("distance") or [] if x is not None]
+            nuevas.append((json.dumps(h), t[-1] if t else 0, m[-1] - m[0] if m else None, r["fuente"], r["id"]))
+        c.executemany("UPDATE detalle SET latidos=?,fin=?,metros=? WHERE fuente=? AND id=?", nuevas)
 
 
 def recalcular():
