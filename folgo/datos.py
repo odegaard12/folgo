@@ -79,9 +79,18 @@ def rutas():
         return [list(r) for r in c.execute("SELECT id,traza FROM actividad WHERE traza IS NOT NULL ORDER BY inicio")]
 
 
+_ultimas = (None, None)
+
+
 def repetidas():
+    """Compararlas todas lleva un par de segundos en una Raspberry: mientras no cambie ninguna ruta, vale lo ya calculado."""
+    global _ultimas
     with bd.abrir() as c:
-        return habituales(c)
+        c.execute("BEGIN")          # la huella y el cálculo, sobre los mismos datos
+        rs = [tuple(r) for r in c.execute("SELECT id,inicio,deporte,km,traza FROM actividad WHERE traza IS NOT NULL ORDER BY inicio,id")]
+        if _ultimas[0] != rs:
+            _ultimas = (rs, habituales(c))
+        return _ultimas[1]
 
 
 def ocultas():
@@ -110,6 +119,8 @@ def detalle(i):
         guardado = {(f, x): c.execute("SELECT resumen,series FROM detalle WHERE fuente=? AND id=?", (f, x)).fetchone()
                     for f, x in origenes}
         veces = parecidas(c, a)
+        corregido = [[f, x, ks] for f, x in origenes if (r := c.execute("SELECT cambios FROM correccion WHERE fuente=? AND id=?", (f, x)).fetchone())
+                     and (ks := [k for k in ("nombre", "deporte", "seg", "km", "kcal") if k in json.loads(r[0])])]
         ejercicios = []
         if familia(a["deporte"]) == "fuerza":  # Hevy no dice a qué actividad pertenece: va con la más larga de ese día
             del_dia = [r for r in c.execute("SELECT id,deporte,seg FROM actividad WHERE substr(inicio,1,10)=?", (a["inicio"][:10],))
@@ -141,5 +152,5 @@ def detalle(i):
                           "ON CONFLICT(fuente,id) DO UPDATE SET series=excluded.series,latidos=NULL", (f, x, json.dumps(series), f, x))
     for o in filas:
         o["traza"] = bool(o["traza"])
-    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios,
+    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido,
             "aviso": None if series else aviso}

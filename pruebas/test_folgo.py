@@ -454,6 +454,14 @@ class Acceso(unittest.TestCase):
         self.assertNotIn("strava-900", ids())
         self.assertEqual(manda({"oculta": None}), 200)
         self.assertIn("strava-900", ids())
+        ficha = lambda: self.c.get("/api/actividad/strava-900").json()["corregido"]
+        antes = self.c.get("/api/datos").json()["acts"]
+        self.assertEqual(ficha(), [])
+        self.assertEqual(manda({"km": 0, "nombre": "Otra", "nota": "x"}), 200)
+        self.assertEqual(self.c.get("/api/datos").json()["acts"][0]["km"], 0)
+        self.assertEqual(ficha(), [["strava", "900", ["nombre", "km"]]], "la nota no es una corrección")
+        self.assertEqual(manda({"km": None, "nombre": None, "nota": None}), 200)
+        self.assertEqual((ficha(), self.c.get("/api/datos").json()["acts"]), ([], antes), "todo como llegó")
 
     def test_lo_que_sale_no_lleva_secretos(self):
         bd.guardar("strava_refresco", "SECRETO-R")
@@ -515,6 +523,12 @@ class Novedades11(unittest.TestCase):
         (i, _, ids), = datos.repetidas()
         self.assertEqual((i, ids), ("strava-4", [v[0] for v in datos.detalle("strava-4")["veces"]]), "cuenta lo mismo que la ficha")
         self.assertEqual(len(ids), 3)
+        with mock.patch.object(datos, "habituales", side_effect=AssertionError("no hacía falta calcularlo otra vez")):
+            self.assertEqual(datos.repetidas()[0][2], ids)
+        with bd.abrir() as c:
+            c.execute("DELETE FROM actividad WHERE id='strava-1'")
+        self.assertEqual(datos.repetidas(), [], "si falta una, se vuelve a contar")
+        unir.recalcular()
         bd.guardar_origen([f("strava", i, f"{h}:00:00", "Soccer", traza=codificar(otra)) for i, h in (("5", "09"), ("6", "13"), ("7", "18"))])
         unir.recalcular()
         self.assertEqual(len(datos.repetidas()), 1, "un partido con GPS no es una ruta")

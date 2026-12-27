@@ -58,7 +58,7 @@ export class Mapa {
   pide() { if (!this.cola) this.cola = requestAnimationFrame(() => { this.cola = 0; this.pinta() }) }
   /* parte = 1 encuadra todo; menos deja fuera los viajes sueltos para no alejar el mapa por uno solo */
   encuadra(rutas, parte = 1) {
-    const cs = rutas.flatMap(r => { const p = r.pts; if (parte === 1) return p; const x = p.map(q => q[0]), y = p.map(q => q[1]); return [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] }); if (!cs.length) return;
+    const cs = rutas.flatMap(r => { const p = r.pts; if (parte === 1) return p; const x = p.map(q => q[0]), y = p.map(q => q[1]); return [[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]] }); if (!cs.length) return this.pinta();
     const q = (k, f) => { const v = cs.map(p => p[k]).sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(f * v.length))] }, m = (1 - parte) / 2;
     const [x0, x1, y0, y1] = [q(0, m), q(0, 1 - m), q(1, m), q(1, 1 - m)], W = this.el.clientWidth * .84, H = this.el.clientHeight * .8;
     this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2; this.z = Math.max(2, Math.min(16, Math.log2(Math.min(W / Math.max(x1 - x0, 1e-6), H / Math.max(y1 - y0, 1e-6)) / 256))); this.pinta();

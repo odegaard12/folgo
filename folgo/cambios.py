@@ -12,7 +12,7 @@ class Fallo(Exception):
         self.codigo, self.texto = codigo, texto
 
 
-NUMEROS = {"seg": 172800, "km": 2000, "kcal": 30000}
+NUMEROS = {"seg": 172800, "km": 2000, "kcal": 30000}      # la distancia también puede ser 0: un GPS que se inventó kilómetros bajo techo
 
 
 def corregir(d):
@@ -23,7 +23,7 @@ def corregir(d):
     for k, v in cambios.items():
         if v is None or (k in ("oculta", "aparte", "vista", "descarta", "incluida") and isinstance(v, bool)):
             limpio[k] = v
-        elif k in NUMEROS and isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= NUMEROS[k]:
+        elif k in NUMEROS and isinstance(v, (int, float)) and not isinstance(v, bool) and (0 < v or k == "km" and v == 0) and v <= NUMEROS[k]:
             limpio[k] = v
         elif k == "nombre" and isinstance(v, str) and 0 < len(v) <= 200:
             limpio[k] = v

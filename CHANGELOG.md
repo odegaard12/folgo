@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.7.9 (27/12/2026)
+
+- El mapa se puede ver por años o con los últimos 30 días, también al reproducirlo y en Explorado.
+- Una actividad corregida a mano dice qué cambiaste y vuelve a lo original con un botón. También se le puede quitar la distancia, dejándola en blanco.
+- «Cuándo te mueves» dice en qué día y a qué hora entrenas más, sin tener que pasar por cada casilla.
+- La semana con más horas de Récords se abre al pulsarla.
+- Al llegar a Actividades desde una gráfica o desde el material, ya no se quedan puestos filtros de antes.
+- Las rutas habituales solo se vuelven a calcular cuando cambia alguna ruta: en una Raspberry, Récords se completa antes.
+- Mientras se reproduce el mapa, un lector de pantalla ya no lee cada paso.
+
 ## 1.7.8 (27/12/2026)
 
 - Actividades se filtra también por año o por los últimos 30 días, y todos los filtros se quitan de un toque.

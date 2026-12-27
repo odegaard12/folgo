@@ -15,7 +15,7 @@ async function pinta(queda) {
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
   if (!P.D.acts.length && p !== 'datos' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
   setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);
-  try { await PAG[p][1](m, p === 'tendencias' ? ir : p === 'datos' ? parte : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
+  try { await PAG[p][1](m, p === 'tendencias' || p === 'records' ? ir : p === 'datos' ? parte : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
   if (!m.isConnected) return;     // ya estás en otra página: ni se mueve ni se abre nada
   scrollTo(0, queda === true ? y : 0); if (id && p !== 'datos') abrir(id);
 }
