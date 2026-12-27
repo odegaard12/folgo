@@ -1,2 +1,2 @@
 """Folgo: panel deportivo personal y autoalojado."""
-__version__ = "1.7.14"
+__version__ = "1.7.15"

@@ -124,6 +124,7 @@ td.parte{white-space:normal}.serie{white-space:nowrap}.serie+.serie::before{cont
 [data-demo] #salir,[data-navegador] #salir{display:none}
 @media(max-width:900px){.fuentes>li{grid-template-columns:minmax(0,1fr) auto}.fuentes>li>div:nth-child(3){grid-row:2}.fuentes>li>div:nth-child(2){grid-row:2;grid-column:2;text-align:right}.fuentes>li>div:nth-child(2):empty,.fuentes>li>div:nth-child(3):empty{display:none}.fuentes .acc{grid-column:2;grid-row:1}.guia-f .form label,.guia-f input{width:100%}}
 /* proporciones */
+@media(pointer:coarse){[data-p=revisar] .nom{min-height:40px}}
 .nota,.cab p,.lema{text-wrap:pretty}.cab:has(h1)+.cab,.cab:has(h1)+.dos{margin-top:32px}
 .leyenda i.linea,.leyenda i.area{width:15px;height:3px;border-radius:2px}.leyenda i.punto{width:6px;height:6px;opacity:.6}
 .fuentes>li:has(>.acc:empty)>div:first-child{grid-column:1/-1}.fuentes .acc:empty{display:none}

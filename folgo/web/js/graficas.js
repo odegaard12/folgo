@@ -25,7 +25,7 @@ export function graf(el, o) {
     // meses: siempre a saltos iguales (todos, uno sí y uno no, por trimestres...), nunca los que casualmente quepan
     const cambio = esDia ? o.x.map((_, i) => i).filter(i => i ? o.x[i].slice(0, 7) !== o.x[i - 1].slice(0, 7) : +o.x[0].slice(8) <= 8) : [], junto = Math.min(...cambio.slice(1).map((i, k) => X(i) - X(cambio[k]))), salto = [1, 2, 3, 6].find(k => junto * k >= 38) || 12;
     cambio.forEach(i => { const k = o.x[i].slice(5, 7) - 1, enero = !k && !o.sinAnio; if (k % salto || X(i) + 24 > W) return; s += `<text x="${X(i)}" y="${H - 5}" class="${enero ? 'fuerte' : ''}">${enero ? o.x[i].slice(0, 4) : MES[k]}</text>` });
-    o.marcas?.forEach(([i, t]) => { s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${t}</text>` });
+    let ult = -99; o.marcas?.forEach(([i, t]) => { const x = X(i), fin = x > W - 20; if (x - ult < 40) return; ult = x; s += `<text x="${fin ? W : x}" y="${H - 5}" text-anchor="${fin ? 'end' : 'middle'}">${t}</text>` });      // tras un hueco del GPS caen varias en el mismo sitio
     o.x.forEach((x, i) => {
       if (!esDia && !o.marcas && i % cada === 0) s += `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${x}</text>`;
     });

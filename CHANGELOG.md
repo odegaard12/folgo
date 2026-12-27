@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.15 (27/12/2026)
+
+- Donde el reloj se quedó sin GPS, el mapa de la ficha dibuja una línea de puntos y lo explica, en vez de una recta que parece un error. En ese rato la gráfica de ritmo queda en blanco: antes decía que estabas parado.
+- El último kilómetro del eje ya no se corta en el móvil.
+- Los nombres de Datos, Revisar son más fáciles de pulsar en el móvil.
+
 ## 1.7.14 (27/12/2026)
 
 - Zonas de pulso para las actividades cuyo archivo no traía pulso pero Strava sí lo tiene, como las de rodillo. Se piden solas en las siguientes sincronizaciones.
