@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.16 (27/12/2026)
+
+- El círculo del año ya no empieza enero vacío: los días que quedan llevan en gris lo que hiciste el año anterior, y se pueden pulsar.
+- Hoy ya no dice «ayer, sin entreno» cuando acabas de entrenar.
+- La página de presentación cuenta qué hace Folgo cuando el reloj se equivoca, y las órdenes para instalarlo se copian con un botón.
+
 ## 1.7.15 (27/12/2026)
 
 - Donde el reloj se quedó sin GPS, el mapa de la ficha dibuja una línea de puntos y lo explica, en vez de una recta que parece un error. En ese rato la gráfica de ritmo queda en blanco: antes decía que estabas parado.

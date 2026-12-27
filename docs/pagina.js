@@ -39,8 +39,12 @@ try {
   if (!quieto) R.querySelectorAll('g').forEach((g, i) => g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 200 + i * 5, fill: 'backwards' }));
 } catch { /* sin demostración se queda la imagen */ }
 
+// --- copiar las órdenes
+const copia = $('.ordenes button');
+if (navigator.clipboard) { copia.hidden = false; copia.onclick = async () => { try { await navigator.clipboard.writeText($('.ordenes code').textContent); copia.textContent = 'Copiado' } catch { copia.textContent = 'No se pudo' } setTimeout(() => copia.textContent = 'Copiar', 2000) } }
+
 // --- entradas: solo si el navegador puede; sin esto todo se ve igual
 if (!quieto && 'IntersectionObserver' in window) {
   const o = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('ya'); o.unobserve(e.target) } }), { rootMargin: '0px 0px -8% 0px' });
-  document.querySelectorAll('main section:not(.portada)').forEach(s => { let i = 0; s.querySelectorAll('h2, .cab p, .pestanas, figcaption, tbody tr, .disco, .pie, .tira img, li, details, .instalar p, pre, .instalar img').forEach(e => { if (e.getBoundingClientRect().top < innerHeight) return; e.classList.add('sube'); e.style.setProperty('--d', Math.min(i++, 7) * 70 + 'ms'); o.observe(e) }) });
+  document.querySelectorAll('main section:not(.portada)').forEach(s => { let i = 0; s.querySelectorAll('h2, .cab p, dt, dd, .fallos img, .pestanas, figcaption, tbody tr, .disco, .pie, .tira img, li, details, .instalar p, pre, .instalar img').forEach(e => { if (e.getBoundingClientRect().top < innerHeight) return; e.classList.add('sube'); e.style.setProperty('--d', Math.min(i++, 7) * 70 + 'ms'); o.observe(e) }) });
 }
