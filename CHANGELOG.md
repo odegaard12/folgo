@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.7.14 (27/12/2026)
+
+- Zonas de pulso para las actividades cuyo archivo no traía pulso pero Strava sí lo tiene, como las de rodillo. Se piden solas en las siguientes sincronizaciones.
+- Una salida sin GPS con la distancia puesta al final ya no enseña ritmos ni kilómetros sin sentido: la gráfica va por minutos.
+
 ## 1.7.13 (27/12/2026)
 
 - Al quitar un tramo en coche, desaparece también del mapa, de Explorado, de las gráficas de la ficha y de las calorías. Ya no hace falta recortarlo en Strava.

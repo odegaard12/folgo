@@ -560,6 +560,20 @@ class Novedades11(unittest.TestCase):
         self.assertEqual(sum(datos.todo()["acts"][0]["z"]), 120)
         self.assertEqual(datos.detalle("strava-1")["series"], buena)
 
+    def test_archivo_sin_pulso(self):
+        """La copia del archivo no trae pulso: se pide a Strava, una sola vez."""
+        bd.guardar_origen([f("strava", "1", "08:00:00", "VirtualRide", seg=900, km=7, pulso=99), f("archivo", "f1", "08:00:00", "VirtualRide", seg=900, km=7)])
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series) VALUES('archivo','f1',?)", (json.dumps({"time": [0, 900], "distance": [0, 7000]}),))
+        unir.recalcular()
+        self.assertNotIn("z", datos.todo()["acts"][0])
+        with mock.patch.object(strava, "_series", return_value=({"time": [0, 60, 120], "heartrate": [99, 99, 99]}, False)) as pide:
+            strava._series_que_faltan("x")
+            unir.recalcular()
+            strava._series_que_faltan("x")
+        pide.assert_called_once_with("x", "1")
+        self.assertEqual(sum(datos.todo()["acts"][0]["z"]), 120)
+
     def test_tramo_en_coche(self):
         from folgo.rutas import en_coche
         def serie(*tramos):                       # (segundos, km/h), un punto cada 5 s

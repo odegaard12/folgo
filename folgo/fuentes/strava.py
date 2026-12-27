@@ -138,7 +138,9 @@ def _detalles(tok):
 def _series_que_faltan(tok):
     """Las zonas de pulso salen de la serie completa. Solo se pide si ningún otro registro de esa actividad la tiene."""
     with bd.abrir() as c:
-        hay = {(r[0], r[1]): r[2:] for r in c.execute("SELECT fuente,id,fin,metros FROM detalle WHERE series IS NOT NULL")}
+        # un archivo sin pulso tampoco sirve: Strava puede tenerlo
+        hay = {(r[0], r[1]): r[2:] for r in c.execute(
+            "SELECT fuente,id,fin,metros FROM detalle WHERE series IS NOT NULL AND (fuente='strava' OR latidos IS NULL OR latidos<>'{}')")}
         estan = {r[0]: r[1] for r in c.execute("SELECT id,total FROM origen WHERE fuente='strava'")}
         # la de un reloj que siguió grabando no sirve: la buena es la de Strava, que ya está recortada
         sirve = lambda x, i, km: x in hay and (x[0] == "strava" or not se_paso(*hay[x], estan[i], km))
