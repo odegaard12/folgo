@@ -337,6 +337,37 @@ class Acceso(unittest.TestCase):
         self.c.cookies.update(vieja)
         self.assertEqual(self.c.get("/api/datos").status_code, 401, "la sesión cerrada no revive")
 
+    def test_peticiones_rotas(self):
+        cab = {**self.O, "content-type": "application/json"}
+        for crudo in ('{"clave": "\\ud800"}', "[" * 20000, '{"clave": 1e400}', '{"clave": NaN}', "[]", "{"):
+            r = self.c.post("/acceso", content=crudo, headers=cab)
+            self.assertEqual(r.status_code, 400, crudo[:30])
+            self.assertIn("content-security-policy", r.headers)
+        self.entrar()
+        self.assertEqual(self.c.post("/api/conectar", json={"fuente": []}, headers=self.O).status_code, 400)
+
+    def test_un_fallo_inesperado_no_cuenta_nada_y_lleva_las_cabeceras(self):
+        self.entrar()
+        with mock.patch.object(datos, "rutas", side_effect=RuntimeError("detalle interno")), self.assertLogs("folgo", "ERROR"):
+            r = self.c.get("/api/rutas")
+        self.assertEqual(r.status_code, 500)
+        self.assertNotIn("interno", r.text)
+        self.assertIn("content-security-policy", r.headers)
+
+    def test_cerrar_una_sola_sesion(self):
+        self.entrar()
+        otra = dict(self.c.cookies)
+        self.c.cookies.clear()
+        self.entrar()
+        ss = {s["esta"]: s["id"] for s in self.c.get("/api/seguridad").json()["sesiones"]}
+        cierra = lambda i: self.c.post("/api/seguridad/cerrar-otras", json={"id": i}, headers=self.O).status_code
+        self.assertEqual(cierra(ss[True]), 404, "la propia no se cierra desde aquí")
+        self.assertEqual([cierra(ss[False]), cierra(ss[False])], [200, 404])
+        self.assertEqual(self.c.get("/api/datos").status_code, 200)
+        self.c.cookies.clear()
+        self.c.cookies.update(otra)
+        self.assertEqual(self.c.get("/api/datos").status_code, 401)
+
     def test_pegar_la_clave_con_un_espacio(self):
         self.assertEqual(self.entrar(f" {CLAVE}\n").status_code, 200)
         self.assertEqual(self.entrar(CLAVE.replace("-", " ")).status_code, 401, "los de en medio cuentan")

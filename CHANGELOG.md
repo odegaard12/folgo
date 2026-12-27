@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.7.8 (27/12/2026)
+
+- Actividades se filtra también por año o por los últimos 30 días, y todos los filtros se quitan de un toque.
+- Al buscar, las palabras valen en cualquier orden: «pádel 2025» encuentra los partidos de ese año.
+- En el móvil, los filtros ocupan la mitad: los deportes van en una fila que se desliza.
+- En Datos se puede cerrar una sesión concreta, no solo todas las demás.
+- Una petición mal formada recibe un error claro, y un fallo del servidor responde siempre con las cabeceras de seguridad.
+- Con pocos días de datos, las gráficas enseñan cada día suelto en vez de quedarse en blanco, y Forma avisa de que necesita un par de semanas.
+- Un nombre muy largo y sin espacios ya no ensancha la página.
+- Sobraban rayas al final de la tabla de Hoy en el móvil y en la vista por semanas.
+
 ## 1.7.7 (27/12/2026)
 
 - Una exportación grande de Huawei se lee varias veces más rápido: los datos por minuto que Folgo no usa se saltan.

@@ -189,6 +189,12 @@ def cerrar(huella):
         c.execute("DELETE FROM sesion WHERE huella=?", (huella,))
 
 
+def cerrar_una(i, actual):
+    """Por el trozo de huella que se enseña en la lista. La propia no: para eso está Salir."""
+    with bd.abrir() as c:
+        return c.execute("DELETE FROM sesion WHERE substr(huella,1,16)=? AND huella<>?", (i, actual)).rowcount > 0
+
+
 def cerrar_todas(menos=""):
     with bd.abrir() as c:
         c.execute("DELETE FROM sesion WHERE huella<>?", (menos,))

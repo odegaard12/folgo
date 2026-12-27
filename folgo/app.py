@@ -2,6 +2,7 @@
 import functools
 import ipaddress
 import json
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -22,6 +23,7 @@ from .cambios import Fallo
 from .fuentes import Limite, SinPermiso, strava
 from .fuentes.archivos import NoSirve
 
+log = logging.getLogger("folgo")
 WEB = Path(__file__).parent / "web"
 PUBLICO = {"/acceso", "/acceso/opciones", "/acceso/primera", "/acceso/github", "/acceso/github/vuelta", "/acceso.css", "/acceso.js",
            "/icono.svg", "/icono.png"}
@@ -89,7 +91,8 @@ def api(f):
                     return JSONResponse({"error": "Demasiado grande"}, 413)
             try:
                 cuerpo = json.loads(crudo or b"{}")
-            except ValueError:
+                json.dumps(cuerpo, ensure_ascii=False, allow_nan=False).encode()     # ni letras rotas ni números infinitos
+            except (ValueError, RecursionError):
                 cuerpo = None
             if not isinstance(cuerpo, dict):
                 return JSONResponse({"error": "Petición no válida"}, 400)
@@ -99,6 +102,9 @@ def api(f):
             return JSONResponse({"error": e.texto}, e.codigo)
         except NoSirve as e:
             return JSONResponse({"error": str(e)}, 400)
+        except Exception:      # contestar aquí y no más arriba: así también esta respuesta lleva las cabeceras de seguridad
+            log.exception("%s %s", r.method, r.scope["route"].path)
+            return JSONResponse({"error": "Algo ha fallado en el servidor. Mira su registro."}, 500)
         return s if isinstance(s, Response) else JSONResponse(s if s is not None else {"bien": True})
     return dentro
 
@@ -216,18 +222,22 @@ def codigo_activar(r, d):
     acceso.cerrar_todas(menos=r.scope["sesion"])
 
 
-def cerrar_otras(r, _):
-    acceso.cerrar_todas(menos=r.scope["sesion"])
+def cerrar_otras(r, d):
+    """Todas las demás, o solo la que se diga."""
+    if d.get("id") is None:
+        return acceso.cerrar_todas(menos=r.scope["sesion"])
+    if not acceso.cerrar_una(str(d["id"]), r.scope["sesion"]):
+        raise Fallo(404, "Esa sesión ya estaba cerrada.")
 
 
 # --- conectar fuentes ---------------------------------------------------------------
 def conectar(r, d):
-    v, aviso = d.get("valores"), None
+    f, v, aviso = str(d.get("fuente")), d.get("valores"), None
     try:
         if v is None:
-            aviso = conexiones.quitar(d.get("fuente"))
+            aviso = conexiones.quitar(f)
         else:
-            conexiones.guardar(d.get("fuente"), v if isinstance(v, dict) else {})
+            conexiones.guardar(f, v if isinstance(v, dict) else {})
     except conexiones.NoVale as e:
         raise Fallo(400, str(e)) from None
     sincro.pedir_ya()

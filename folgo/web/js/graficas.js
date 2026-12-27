@@ -38,9 +38,10 @@ export function graf(el, o) {
         s += `<path fill="${q.color}" d="M${x},${y1}V${y2 + r + hu}${r ? `q0,${-r} ${r},${-r}h${an - 2 * r}q${r},0 ${r},${r}` : `h${an}`}V${y1}Z"/>` });
     });
     rest.forEach(q => {
-      if (q.tipo === 'punto') { q.y.forEach((y, i) => { if (y != null) s += `<circle cx="${X(i)}" cy="${Y(y)}" r="${q.r || 2}" fill="${q.color}" opacity="${q.op || .45}"/>` }); return }
+      if (q.tipo === 'punto') { q.y.forEach((y, i) => { if (y != null) s += `<circle cx="${X(i)}" cy="${Y(y)}" r="${q.r || (q.y.length < 45 ? 3 : 2)}" fill="${q.color}" opacity="${q.op || (q.y.length < 45 ? .7 : .45)}"/>` }); return }
       let d = '', abre = true, prev = -1; const hueco = o.hueco || 1;
-      q.y.forEach((y, i) => { if (y == null) return; if (i - prev > hueco) abre = true; d += `${abre ? 'M' : 'L'}${X(i).toFixed(1)},${Y(y).toFixed(1)}`; abre = false; prev = i });
+      q.y.forEach((y, i) => { if (y == null) return; if (i - prev > hueco) abre = true; d += `${abre ? 'M' : 'L'}${X(i).toFixed(1)},${Y(y).toFixed(1)}${abre ? 'h0' : ''}`;   // el h0 deja un punto si el día está suelto
+        abre = false; prev = i });
       if (q.tipo === 'area') s += `<path d="${d}L${X(prev)},${Y(Math.max(lo, 0))}L${X(q.y.findIndex(y => y != null))},${Y(Math.max(lo, 0))}Z" fill="${q.color}" opacity=".14"/>`;
       s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.ancho || 2}" stroke-linejoin="round" stroke-linecap="round" ${q.op ? `opacity="${q.op}"` : ''}/>`;
     });
