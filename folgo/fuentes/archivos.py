@@ -20,6 +20,7 @@ import pyzipper
 
 from .. import bd, config
 from ..deportes import FAMILIA, GENERICO, familia, simple
+from ..rutas import codificar
 from . import fit
 
 MAX_FICHERO = 32 * 2**20       # un entreno larguísimo no pasa de 20 MB
@@ -68,22 +69,6 @@ def _metros(a, b):
     p = math.pi / 180
     x = (b[1] - a[1]) * p * math.cos((a[0] + b[0]) / 2 * p)
     return 6371000 * math.hypot(x, (b[0] - a[0]) * p)
-
-
-def codificar(pts):
-    """Polilínea de Google con 5 decimales."""
-    sale, antes = [], (0, 0)
-    for pt in pts:
-        ahora = (round(pt[0] * 1e5), round(pt[1] * 1e5))
-        for v, w in zip(ahora, antes):
-            d = v - w
-            d = ~(d << 1) if d < 0 else d << 1
-            while d >= 32:
-                sale.append(chr((32 | d & 31) + 63))
-                d >>= 5
-            sale.append(chr(d + 63))
-        antes = ahora
-    return "".join(sale)
 
 
 def _subida(alts):

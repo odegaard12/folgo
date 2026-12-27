@@ -21,7 +21,7 @@ def corregir(d):
         raise Fallo(400, "Petición no válida")
     limpio = {}
     for k, v in cambios.items():
-        if v is None or (k in ("oculta", "aparte", "vista", "descarta", "incluida") and isinstance(v, bool)):
+        if v is None or (k in ("oculta", "aparte", "vista", "descarta", "incluida", "sincoche") and isinstance(v, bool)):
             limpio[k] = v
         elif k in NUMEROS and isinstance(v, (int, float)) and not isinstance(v, bool) and (0 < v or k == "km" and v == 0) and v <= NUMEROS[k]:
             limpio[k] = v

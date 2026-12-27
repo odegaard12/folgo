@@ -26,6 +26,22 @@ def decodificar(s, tope=None):
     return pts
 
 
+def codificar(pts):
+    """Polilínea de Google con 5 decimales."""
+    sale, antes = [], (0, 0)
+    for pt in pts:
+        ahora = (round(pt[0] * 1e5), round(pt[1] * 1e5))
+        for v, w in zip(ahora, antes):
+            d = v - w
+            d = ~(d << 1) if d < 0 else d << 1
+            while d >= 32:
+                sale.append(chr((32 | d & 31) + 63))
+                d >>= 5
+            sale.append(chr(d + 63))
+        antes = ahora
+    return "".join(sale)
+
+
 @lru_cache(4096)
 def largo(traza, km):
     """Lo que mide el trazado tal como se dibuja: sin los saltos en coche o sin GPS (los mismos que descarta mapa.js)."""
@@ -75,6 +91,18 @@ def en_coche(t, m):
         salto = max(b[1] - a[1] for a, b in zip(p[i:j], p[i + 1:j + 1]))
         if seg >= 120 and metros >= 800 and salto < metros / 3:    # un salto grande es el GPS, que se había perdido
             sale.append([round(p[i][0]), round(p[j][0]), round(metros)])
+    return sale
+
+
+def sin_coche(series, tramos):
+    """La misma grabación como si el reloj se hubiera parado en esos tramos: ni puntos, ni minutos, ni metros."""
+    t = series["time"]
+    fuera = lambda x: x is None or any(a < x < b for a, b, _ in tramos)
+    quedan = [i for i, x in enumerate(t) if not fuera(x)]
+    sale = {k: [v[i] for i in quedan] for k, v in series.items() if len(v) == len(t)}
+    for k, resta in (("time", lambda a, b, m: b - a), ("distance", lambda a, b, m: m)):
+        if k in sale:
+            sale[k] = [v if v is None else v - sum(resta(*q) for q in tramos if t[i] >= q[1]) for i, v in zip(quedan, sale[k])]
     return sale
 
 

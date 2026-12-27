@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import bd
 from .deportes import CON_DISTANCIA, GENERICO, SIN_DISTANCIA, aplicar_reglas, compatibles, familia
-from .rutas import elegir, en_coche, se_paso
+from .rutas import codificar, elegir, en_coche, se_paso, sin_coche
 
 PRIORIDAD = {"strava": 0, "intervals": 1}
 CERCA = 600          # segundos entre inicios para considerar el mismo entreno en dos fuentes
@@ -81,6 +81,13 @@ def _primero(filas, campo):
     return next((f[campo] for f in filas if f[campo]), None)
 
 
+def _cortada(f):
+    """La ruta sin los tramos en coche. Solo se lee la serie de las que lo piden: son las menos."""
+    with bd.abrir() as c:
+        s = json.loads(c.execute("SELECT series FROM detalle WHERE fuente=? AND id=?", (f["fuente"], f["id"])).fetchone()[0])
+    return codificar([p for p in sin_coche(s, f["coche"]).get("latlng", []) if p and None not in p])
+
+
 def fundir(filas, reglas=None, correcciones=None, manda=None):
     """Un registro final por grupo. Devuelve None si está oculta."""
     filas = sorted(filas, key=lambda f: (PRIORIDAD.get(f["fuente"], 9), -(f["seg"] or 0)))
@@ -124,7 +131,13 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
             dudas.append(k)
     if familia(dep) in ("caminar", "correr"):       # manda la primera grabación que valga: si Strava ya está recortada, no hay nada que avisar
         g = next((f for f in filas if f.get("coche") is not None and not se_paso(f["fin"], f["metros"], p["total"], a["km"])), None)
-        if g and g["coche"]:
+        tramos = g["coche"] if g else []
+        if tramos and any(c.get("sincoche") for c in a_mano):
+            resto = max((a["seg"] or 0) - sum(q[1] - q[0] for q in tramos), 60)
+            a["kcal"] = a["kcal"] and round(a["kcal"] * min(resto / (a["seg"] or resto), 1))
+            a["seg"], a["km"] = resto, a["km"] and round(max(a["km"] - sum(q[2] for q in tramos) / 1000, 0), 3)
+            a["traza"] = _cortada(g) or a["traza"]
+        elif tramos:
             dudas.append("coche")
     for c in reversed(a_mano):               # la última es la del registro principal, que es donde escribe la ficha
         for k, v in c.items():

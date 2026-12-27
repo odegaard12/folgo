@@ -6,6 +6,7 @@ from unittest import mock
 from starlette.testclient import TestClient
 
 from folgo import acceso, app, bd, cambios, config, datos, unir
+from folgo.rutas import codificar
 from folgo.fuentes import SinPermiso, hevy, intervals, strava
 
 bd.preparar()
@@ -595,6 +596,38 @@ class Novedades11(unittest.TestCase):
         self.assertEqual(q(), [["coche"], []], "al volver a lo original, vuelve el aviso")
         cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"vista": True}})
         self.assertEqual(q(), [[], []])
+
+    def test_quitar_el_tramo_en_coche(self):
+        from folgo.rutas import decodificar, largo
+        t, m, p = [0], [0.0], [[43.0, -8.0]]
+        for seg, v in ((1800, 4), (300, 40), (900, 4)):
+            for _ in range(seg // 5):
+                t.append(t[-1] + 5)
+                m.append(m[-1] + v / 3.6 * 5)
+                p.append([round(43 + m[-1] / 111320, 5), -8.0])
+        bd.guardar_origen([f("strava", "1", "08:00:00", "Walk", seg=3000, km=round(m[-1] / 1000, 3), kcal=300, traza=codificar(p))])
+        with bd.abrir() as c:
+            c.execute("INSERT INTO detalle(fuente,id,series,resumen) VALUES('strava','1',?,?)", (json.dumps(
+                {"time": t, "distance": m, "latlng": p, "heartrate": [100] * len(t)}), json.dumps({"parciales": [[1000, 90, 100]], "esfuerzos": []})))
+        unir.recalcular()
+        antes = datos.todo()["acts"][0]
+        poner = lambda v: cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"sincoche": v}})
+        poner(True)
+        a, d = datos.todo()["acts"][0], datos.detalle("strava-1")
+        self.assertAlmostEqual(a["km"], 3.0, delta=.1)
+        self.assertAlmostEqual(a["m"], 2700, delta=10)
+        self.assertAlmostEqual(a["c"], 270, delta=2)
+        self.assertEqual((a["q"], d["coche"], d["parciales"], d["corregido"]), ([], [], [], [["strava", "1", ["sincoche"]]]))
+        self.assertAlmostEqual(largo(d["traza"], a["km"]), 3.0, delta=.1)
+        s = d["series"]
+        self.assertAlmostEqual(s["time"][-1], 2700, delta=10)
+        self.assertAlmostEqual(s["distance"][-1] / 1000, a["km"], delta=.01)
+        self.assertEqual({len(v) for v in s.values()}, {len(decodificar(d["traza"]))})
+        self.assertEqual(s["time"], sorted(s["time"]))
+        cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"km": 2.5}})
+        self.assertEqual(datos.todo()["acts"][0]["km"], 2.5, "lo puesto a mano manda")
+        cambios.corregir({"fuente": "strava", "id": "1", "cambios": {"km": None, "sincoche": None}})
+        self.assertEqual(datos.todo()["acts"][0], antes)
 
     def test_calorias_de_una_actividad_recortada(self):
         def kcal(p, larga, a_mano=None):

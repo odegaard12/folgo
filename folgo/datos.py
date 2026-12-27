@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from . import bd, config
 from .deportes import CON_DISTANCIA, FAMILIA, familia
 from .fuentes import Limite, SinPermiso, intervals, reducir, strava
-from .rutas import habituales, parecidas, se_paso
+from .rutas import habituales, parecidas, se_paso, sin_coche
 
 METAS = {"horas": 6, "dias": 4, "fuerza": 2, "correr": 60, "sueno": 7.5}
 MEDIDAS = ["400m", "1K", "1 mile", "5K", "10K", "15K", "Half-Marathon", "Marathon"]
@@ -33,7 +33,7 @@ def todo():
         revisadas = c.execute("SELECT COUNT(*) FROM detalle WHERE fuente='strava' AND resumen IS NOT NULL").fetchone()[0]
         mejores = {r[0]: json.loads(r[1]) for r in c.execute(
             "SELECT id,json_extract(resumen,'$.esfuerzos') e FROM detalle WHERE fuente='strava' AND e<>'[]'")}
-        total = {(r[0], r[1]): r[2] for r in c.execute("SELECT fuente,id,total FROM origen")}
+        principal = {(r[0], r[1]): (r[2], r[3]) for r in c.execute("SELECT fuente,id,total,km FROM origen")}
         latidos = {(r[0], r[1]): (json.loads(r[2]), r[3], r[4]) for r in c.execute(
             "SELECT fuente,id,latidos,fin,metros FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
         aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','equipo')")}
@@ -53,7 +53,8 @@ def todo():
                      "n": a["nombre"] or "", "m": a["seg"] or 0, "km": a["km"] or 0, "d": round(a["desnivel"] or 0),
                      "c": a["kcal"] or 0, "p": a["pulso"] or 0, "x": a["pulso_max"] or 0,
                      "l": _carga(a, reposo, maximo), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
-        if lat := next((q[0] for k in map(tuple, o) if (q := latidos.get(k)) and not se_paso(q[1], q[2], total.get(tuple(o[0])), a["km"])), None):
+        dura, km = principal.get(tuple(o[0]), (None, None))      # los kilómetros que llegaron, no los corregidos a mano
+        if lat := next((q[0] for k in map(tuple, o) if (q := latidos.get(k)) and not se_paso(q[1], q[2], dura, km or a["km"])), None):
             acts[-1]["z"] = _zonas(lat, maximo)
         if g := next((equipo[i] for f, i in o if f == "strava" and i in equipo), None):
             acts[-1]["g"] = g
@@ -121,7 +122,7 @@ def detalle(i):
                     for f, x in origenes}
         veces = parecidas(c, a)
         corregido = [[f, x, ks] for f, x in origenes if (r := c.execute("SELECT cambios FROM correccion WHERE fuente=? AND id=?", (f, x)).fetchone())
-                     and (ks := [k for k in ("nombre", "deporte", "seg", "km", "kcal") if k in json.loads(r[0])])]
+                     and (ks := [k for k in ("nombre", "deporte", "seg", "km", "kcal", "sincoche") if k in json.loads(r[0])])]
         ejercicios = []
         if familia(a["deporte"]) == "fuerza":  # Hevy no dice a qué actividad pertenece: va con la más larga de ese día
             del_dia = [r for r in c.execute("SELECT id,deporte,seg FROM actividad WHERE substr(inicio,1,10)=?", (a["inicio"][:10],))
@@ -133,10 +134,13 @@ def detalle(i):
     for g in guardado.values():          # lo guardado va antes que gastar consultas
         if g and g["resumen"]:
             parciales = parciales or json.loads(g["resumen"])["parciales"]
-        if g and g["series"] and not se_paso(g["fin"], g["metros"], filas and filas[0]["total"], a["km"]):
-            if not series and g["coche"] and "coche" in json.loads(a["dudas"]):
-                coche = json.loads(g["coche"])
-            series = series or json.loads(g["series"])
+        if g and g["series"] and not se_paso(g["fin"], g["metros"], filas and filas[0]["total"], filas and filas[0]["km"] or a["km"]):
+            if not series:
+                series, tramos = json.loads(g["series"]), json.loads(g["coche"] or "[]")
+                if "coche" in json.loads(a["dudas"]):
+                    coche = tramos
+                elif tramos and any("sincoche" in q[2] for q in corregido):
+                    series, parciales = sin_coche(series, tramos), None       # los parciales de Strava llevan el coche dentro
     for f, x in guardado:
         if series:
             break
@@ -156,5 +160,5 @@ def detalle(i):
     for o in filas:
         o["traza"] = bool(o["traza"])
         o["sigue"] = se_paso(o["total"], (o["km"] or 0) * 1000, filas[0]["total"], filas[0]["km"])
-    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales, "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido, "coche": coche,
+    return {"id": i, "traza": a["traza"], "series": series, "parciales": parciales or [], "origenes": filas, "veces": veces, "ejercicios": ejercicios, "corregido": corregido, "coche": coche,
             "aviso": None if series else aviso}

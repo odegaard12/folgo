@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.13 (27/12/2026)
+
+- Al quitar un tramo en coche, desaparece también del mapa, de Explorado, de las gráficas de la ficha y de las calorías. Ya no hace falta recortarlo en Strava.
+
 ## 1.7.12 (27/12/2026)
 
 - Folgo detecta si en una caminata o una carrera el reloj siguió grabando en el coche. Lo avisa en la ficha y en Datos, Revisar, y con un toque descuenta esos kilómetros y minutos. Si no era el coche, se dice y no vuelve a salir.
