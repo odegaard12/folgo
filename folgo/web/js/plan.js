@@ -55,6 +55,13 @@ function pintaAdonde(A) {
   bloque($('#adonde'), { titulo: 'Fondo con el plan', x, fmt: q => nf(q), series: [{ n: 'Fondo', color: 'var(--raqueta)', tipo: 'area', y: x.map((d, i) => f.fondo[a + i] ?? null) }, { n: 'Si cumples el plan', color: 'var(--raqueta)', tipo: 'linea', raya: 1, y: x.map((d, i) => num(d) === n0 ? f.fondo[k] : y(i) > 0 ? r[y(i) - 1][0] : null) }], hueco: 8 });
 }
 
+/* Cómo es una semana cualquiera: qué cae cada día, entre cuánto y cuánto, y la media. Solo lo que se repite en una de cada tres semanas. */
+function tipica(P, n) {
+  const v = P.s.filter(x => x.e !== 'no'), r = SEM.map((d, i) => { const l = v.filter(x => ds(num(x.d)) === i), g = Object.groupBy ? Object.groupBy(l, x => x.f) : l.reduce((o, x) => { (o[x.f] ||= []).push(x); return o }, {}); return [d, Object.entries(g).filter(([, q]) => q.length >= n / 3).sort((a, b) => suma(b[1], x => x.m) - suma(a[1], x => x.m)), suma(l, x => x.m) / n] });
+  const cuanto = q => { const m = q.map(x => x.m), a = Math.min(...m), b = Math.max(...m); return a === b ? hm(a * 60) : `${hm(a * 60)} a ${hm(b * 60)}` };
+  return n < 3 ? '' : h`<section><div class="cab"><h2>Una semana cualquiera</h2><p>Lo que suele caer cada día, y la media de las ${n} semanas: <b>${hm(suma(r, q => q[2]) * 60)}</b>.</p></div><table class="hab tipica"><tbody>${r.map(([d, g, m]) => h`<tr><td>${d}</td><td>${g.length ? g.map(([f, q]) => h`<span class="clave"><i style="background:var(--${f})"></i>${FAM[f]}, ${cuanto(q)}${q.every(x => x.si) ? ', con condición' : ''}</span> `) : 'Descanso'}</td><td class="n">${m >= 1 ? hm(m * 60) : ''}</td></tr>`)}</tbody></table></section>`;
+}
+
 /* Lo de hoy, o lo siguiente, para la portada. */
 export function planHoy() {
   if (!D.plan) return ''; const e = listo(), falta = D.plan.s.filter(x => !x.e && !e.has(x)), hoy = falta.filter(x => x.d === HOY), l = hoy.length ? hoy : falta.filter(x => x.d > HOY).slice(0, 1); if (!l.length) return '';
@@ -78,6 +85,7 @@ export function plan(m, _, recarga) {
   pon(m, h`<section><div class="cab"><h1>${P.n}</h1><p>${antes ? `Empieza el ${fecha(P.s[0].d)}. Son ${n} semanas.` : `Semana ${k} de ${n}.`}${pas.length ? ` Llevas ${ok} de ${plural(pas.length, 'sesión', 'sesiones')}.` : ''}</p></div>
 <div class="cab"><h2>${antes ? 'La primera semana' : W === L0 ? 'Esta semana' : 'La última semana'}</h2><span class="gris">${b ? b.n + ', ' : ''}${lleva(esta)[0] ? cuenta(W, esta) : resto(esta)}</span></div><ul class="ses">${esta.map(x => fila(x, e))}</ul>${W < fin ? h`<div class="luego"><h3>La siguiente</h3>${semana(W + 7)}</div>` : ''}</section>
 ${A ? h`<section><div class="cab"><h2>Adónde lleva</h2>${textoAdonde(A)}</div><div id="adonde"></div></section>` : ''}
+${tipica(P, n)}
 ${P.r.length ? h`<section><div class="cab"><h2>Reglas</h2></div>${estrecha ? P.r.map(regla) : h`<dl class="reglas">${P.r.map(regla)}</dl>`}</section>` : ''}
 <section id="fuera"><div class="cab"><h2>Fuera de Folgo</h2></div><dl class="reglas">${P.s.some(x => x.f === 'bici' && x.p?.length) ? h`<div><dt>En el rodillo</dt><dd>${rodillo()}${miFtp()}</dd></div>` : ''}<div><dt>En tu calendario</dt><dd><p>Un aviso de día entero por cada sesión que falta. Es una foto del plan: si luego lo cambias, descárgalo otra vez.</p><p><button class="boton" data-ics>Descargar para el calendario (.ics)</button></p></dd></div></dl></section>
 <section><div class="cab"><h2>Todo el plan</h2><p>La tira de cada semana es lo que suma y de qué: ${[...new Set(P.s.map(x => x.f))].map(f => h`<span class="clave"><i style="background:var(--${f})"></i>${FAM[f]}</span> `)}${P.s.some(x => x.si) ? 'Lo más apagado depende de una condición.' : ''}</p></div>${P.b.map((q, i) => h`<div class="fase"><h3>${q.n}</h3><p class="nota">${q.x}</p>${W_.filter(w => cae(w) === i).map(semana)}</div>`)}</section>

@@ -5,6 +5,7 @@ import { Mapa, decodificar, aMundo, saltos, cuadros, mayorBloque, ladoKm } from 
 import { abrir } from './ficha.js';
 import { verAnio } from './anio.js';
 import { planHoy, previsto, quedaHoy } from './plan.js';
+import { predice, empujon } from './rodillo.js';
 
 export let D;
 export const usar = d => { ponHoy(); D = d; D.porId = new Map(D.acts.map(a => [a.id, a])); D.bien = new Map(D.bienestar.map(b => [b.dia, b])) };
@@ -26,6 +27,13 @@ let _forma; export function forma() {
   const u = ultimos('fondo', 14), ajena = u.length >= 10 && F <= u[0] * 1.1; if (ajena) x.forEach((k, i) => { const b = D.bien.get(k); fondo[i] = b?.fondo ?? null; fatiga[i] = b?.fatiga ?? null });
   return _forma = { d: D, x, fondo, fatiga, ajena };
 }
+/* Una prueba larga infla el fondo de golpe; no es forma ganada y se va sola. Si pesa, se dice. */
+function pico() {
+  const f = forma(), k = f.fondo.at(-1); if (!k || NHOY - num(D.acts[0].t) < 60) return '';
+  const c = Array(42).fill(0); D.acts.forEach(a => { const i = NHOY - num(a.t); if (i >= 0 && i < 42) c[41 - i] += a.l });
+  const [q, hace] = empujon(c), dia = iso(NHOY - hace), a = q > .1 * k && hace > 0 && D.acts.filter(a => a.t.slice(0, 10) === dia).reduce((x, a) => !x || a.l > x.l ? a : x, null);
+  return a ? h`<p class="nota">De tu fondo de ${nf(k)}, ${nf(q)} vienen de un solo día: <button class="enlace" data-abre="${a.id}">${a.n || dep(a.s)}</button>, el ${corta(a.t)}. Una prueba grande lo sube de golpe y luego se va sola; lo que cuenta es lo de cada semana.</p>` : '';
+}
 const ultimos = (campo, n, hasta = NHOY) => Array.from({ length: n }, (_, i) => D.bien.get(iso(hasta - i))?.[campo]).filter(v => v > 0);
 /* menos de 4 h casi siempre es que el reloj se quitó o se quedó sin batería */
 const sueno = b => b?.sueno >= 14400 ? b.sueno : null;
@@ -39,9 +47,9 @@ function habitual() {
 const proxima = () => D.cita && num(D.cita.fecha) >= NHOY ? { ...D.cita, faltan: num(D.cita.fecha) - NHOY } : null;
 /* La cita ya hecha: lo más largo de ese deporte aquel día (el calentamiento va aparte). Se cuenta durante una semana. */
 const cumplida = () => { const c = D.cita, d = c ? NHOY - num(c.fecha) : -1; return d >= 0 && d <= 7 ? D.acts.filter(a => a.f === c.f && a.t.slice(0, 10) === c.fecha).reduce((x, a) => !x || a.m > x.m ? a : x, null) : null };
-/* Qué harías hoy: del mejor esfuerzo de 90 días se pasa a las demás distancias con la fórmula de Riegel; a maratón, solo desde 10 km o más. */
-const bases = () => Object.entries(D.recientes || {}).filter(([k]) => KM[k] >= 5).map(([k, [s, id]]) => [k, s, id, s / KM[k] ** 1.06]).sort((a, b) => a[3] - b[3]);
-const harias = (km, b = bases()) => { km = [21.0975, 42.195].find(k => Math.abs(k - km) < .11) ?? km; const r = km >= 5 && b.find(q => km < 42 || KM[q[0]] >= 10); return r && r[3] * km ** 1.06 };
+/* Qué harías hoy, con tus mejores esfuerzos de 90 días; a maratón, solo desde 10 km o más. */
+const pie = () => predice(Object.entries(D.recientes || {}).filter(([k]) => KM[k] >= 5).map(([k, [s, id]]) => [KM[k], s, deCarrera(D.porId.get(id))]));
+const harias = (km, p = pie()) => { km = [21.0975, 42.195].find(k => Math.abs(k - km) < .11) ?? km; return p && km >= 5 && (km < 42 || (p.larga || p.base).km >= 10) && p.en(km) };
 /* Con qué se mide un ejercicio: kilos si los hay, si no segundos o repeticiones. Cada fila es [día, peso, repeticiones, volumen, segundos]. */
 export const medida = l => l.some(q => q[1]) ? [1, 'kg'] : l.some(q => q[4]) ? [4, 's'] : [2, 'rep.'];
 export const sesiones = n => D.fuerza.filter(q => q[1] === n).map(([d, , p, r, v, s]) => [d, p, r, v, s]);
@@ -179,7 +187,7 @@ export function tendencias(m, ir) {
     const ix = new Map(x.map((k, i) => [k, i])), fs = Object.keys(FAM).filter(k => A.some(a => a.f === k && f(a))), ser = fs.map(k => ({ n: FAM[k], color: `var(--${k})`, tipo: 'barra', y: Array(x.length).fill(0) })); A.forEach(a => { const s = ser[fs.indexOf(a.f)]; if (s) s.y[ix.get(clave(a))] += f(a) });
     const fo = forma(), i0 = Math.max(0, fo.x.indexOf(d0));
     pon(m, h`<section><div class="cab"><h1>Tendencias</h1>${modos('Rango', Object.keys(RANGOS), est.rango)}</div><div class="cab"><h2>Volumen por ${largo ? 'mes' : 'semana'}</h2>${modos('Medida', Object.values(MED).map(q => q[0]), MED[est.medida][0])}</div><div id="vol"></div><p class="nota">Pulsa una barra para ver sus actividades.</p></section>
-<section><div class="cab"><h2>Forma</h2><p>El fondo es lo que has construido en seis semanas; la fatiga, lo de la última. Si la fatiga va muy por encima, toca aflojar.</p></div><div id="forma"></div></section>
+<section><div class="cab"><h2>Forma</h2><p>El fondo es lo que has construido en seis semanas; la fatiga, lo de la última. Si la fatiga va muy por encima, toca aflojar.</p></div><div id="forma"></div>${pico()}</section>
 <section><div class="cab"><h2>Intensidad</h2><p id="inp"></p></div><div id="inte"></div></section>
 <section class="dos"><div><div class="cab"><h2>Año contra año</h2><p>Lo acumulado desde enero, en ${MED[est.medida][0].toLowerCase()}.</p></div><div id="anios"></div></div><div><div class="cab"><h2>Cuándo te mueves</h2><p id="cuap"></p></div><div id="cuando"></div></div></section>
 <section><div class="cab"><h2>Objetivos cumplidos</h2><p>Las últimas 12 semanas, con los objetivos que tienes ahora.</p></div><div id="cumple"></div></section>
@@ -308,7 +316,10 @@ async function habituales(el) {
 const PARECE = /carreira|san silvestre|\b(carrera|cursa|corrida) (popular|solidaria|nocturna|pedestre|urbana)|\b\d{1,2}\s?k\b|marat[oó]n|marathon|\bmilla\b|\bcross\b|leguas|gran fondo|cicloturista|triatl|duatl|parkrun|\btrail\b|\brace\b|edici[oó]n/i, ROMANO = /\b([IVXL]{2,}|[VX])\b/;
 const NOES = /entren|pre-|road to|activaci|calent|rodaje|series|tirada|kinomap|zwift|spinning|por la (mañana|tarde|noche)|de (mañana|tarde|noche|mediod[ií]a)|(morning|lunch|afternoon|evening|night) (trail )?(run|ride|walk)/i;
 export const conDorsal = f => ['correr', 'bici', 'caminar', 'agua'].includes(f);
-const propuestas = () => D.acts.filter(a => a.b == null && !a.nd && conDorsal(a.f) && a.km >= 1 && !a.s.startsWith('Virtual') && (PARECE.test(a.n) || ROMANO.test(a.n)) && !NOES.test(a.n)).reverse();
+const suena = a => (PARECE.test(a.n) || ROMANO.test(a.n)) && !NOES.test(a.n);
+/* Una carrera de verdad: la marcada o, mientras no digas que no, la que lo parece por el nombre. */
+const deCarrera = a => !!a && (a.b != null || !a.nd && suena(a));
+const propuestas = () => D.acts.filter(a => a.b == null && !a.nd && conDorsal(a.f) && a.km >= 1 && !a.s.startsWith('Virtual') && suena(a)).reverse();
 const en5 = a => a.s === 'Run' && a.km >= 1.5 && a.km < 45 ? a.b * (5 / a.km) ** 1.06 : null;      // Riegel, para poder comparar distancias distintas
 function dorsales() {
   const l = D.acts.filter(a => a.b != null).reverse(), p = propuestas(); if (!l.length && !p.length) return '';
@@ -323,6 +334,13 @@ function vivosDorsales(m, recarga) {
 
 const DIST = { '400m': '400 m', '1K': '1 km', '1 mile': '1 milla', '5K': '5 km', '10K': '10 km', '15K': '15 km', 'Half-Marathon': 'Media maratón', Marathon: 'Maratón' };
 const KM = { '400m': .4, '1K': 1, '1 mile': 1.609, '5K': 5, '10K': 10, '15K': 15, 'Half-Marathon': 21.0975, Marathon: 42.195 };
+const dist = km => DIST[Object.keys(KM).find(k => KM[k] === km)].toLowerCase();
+/* A qué ritmo toca cada entreno a pie. El umbral es lo que aguantarías una hora; lo demás sale de ahí y de tus marcas. */
+function ritmosPie(p) {
+  const r = s => reloj(Math.round(s)), u = p.umbral, f = [['Suave', `${r(u * 1.22)} a ${r(u * 1.35)}`, 'Casi todo. Tienes que poder hablar.'], ...(harias(21.0975, p) ? [['Media maratón', r(harias(21.0975, p) / 21.0975), 'Tramos largos, o el ritmo de carrera.']] : []), ['Umbral', r(u), 'Bloques de 8 a 20 min. Frases cortas.'], ['Series', r(p.formula(5) / 5), 'De 2 a 5 min, con descanso.']];
+  const L = p.larga, q = L && L.s - p.formula(L.km), falta = q && p.e > 1.1;
+  return h`<section id="ritmos"><div class="cab"><h2>Tus ritmos a pie</h2><p>Para entrenar, por kilómetro y en llano. Son orientativos: con cuestas, calor o dolor, manda la sensación.</p></div><table class="hab"><tbody>${f.map(([n, v, x]) => h`<tr><td>${n}<small>${x}</small></td><td class="n"><b>${v}</b> /km</td></tr>`)}</tbody></table>${falta ? h`<p style="margin-top:18px"><b>Te falta fondo, no velocidad.</b> Por tu ${dist(p.base.km)}, la fórmula te daría ${reloj(p.formula(L.km))} en ${dist(L.km)}, y en carrera hiciste ${reloj(L.s)}: unos ${hm(q)} más. Eso se gana con kilómetros suaves y tiradas largas. Si ese día hubo cuestas, calor o dolor, también cuentan.</p>` : ''}</section>`;
+}
 export function records(m, ir, recarga) {
   const mx = (l, f) => l.reduce((b, a) => !b || f(a) > f(b) ? a : b, null), F = f => D.acts.filter(a => a.f === f), sem = {}; D.acts.forEach(a => { const k = iso(lunes(num(a.t))); sem[k] = (sem[k] || 0) + a.m }); const ms = Object.entries(sem).sort((a, b) => b[1] - a[1])[0];
   const marcas = [['Carrera más larga', mx(F('correr'), a => a.km), a => nf(a.km, 1) + ' km'], ['Bici más larga', mx(F('bici'), a => a.km), a => nf(a.km, 1) + ' km'], ['Caminata más larga', mx(F('caminar'), a => a.km), a => nf(a.km, 1) + ' km'], ['Más desnivel', mx(D.acts, a => a.d), a => nf(a.d) + ' m'], ['Partido más largo', mx(F('raqueta'), a => a.m), a => hm(a.m)], ['Más calorías', mx(D.acts, a => a.c), a => nf(a.c) + ' kcal'], ['Mayor carga', mx(D.acts, a => a.l), a => nf(a.l)]].filter(x => x[1] && !/^0( |$)/.test(x[2](x[1])));
@@ -332,10 +350,11 @@ export function records(m, ir, recarga) {
   const cerca = NHOY - R0 > 60 && hitos.filter(q => q[3]).map(q => [q, (q[3] - q[1]) / ritmoDe(q[5])]).filter(q => q[1] < 730).sort((a, b) => a[1] - b[1])[0];
   const fz = [...new Set(D.fuerza.map(q => q[1]))].map(e => [e, sesiones(e)]).filter(q => q[1].length > 1).sort((a, b) => b[1].length - a[1].length);
   const [hechos, total] = D.detalles;
-  const rec = bases(), haria = k => harias(KM[k], rec);
+  const rec = pie(), haria = k => harias(KM[k], rec);
   const esf = Object.keys(DIST).filter(k => D.esfuerzos[k] || (haria(k) && k !== '15K'));
-  pon(m, h`<section><div class="cab"><h1>Récords</h1></div><div class="dos"><div><div class="cab"><h2>Mejores esfuerzos</h2><p>El tramo más rápido de cada distancia, aunque la carrera fuese más larga.</p></div>${esf.length ? h`<table class="esf"><thead><tr><th>Distancia</th><th class="n">Tiempo</th><th class="n">Ritmo</th><th class="n">Cuándo</th>${rec.length ? h`<th class="n">Podrías</th>` : ''}</tr></thead><tbody>${esf.map(k => { const l = D.esfuerzos[k], a = l && D.porId.get(l[0][1]), y = haria(k); return h`<tr ${a ? h`data-id="${a.id}"` : ''}><td>${a ? h`<button class="nom" data-abre="${a.id}">${DIST[k]}</button>` : DIST[k]}</td><td class="n"><b>${l ? reloj(l[0][0]) : ''}</b></td><td class="n gris">${l ? reloj(l[0][0] / KM[k]) + ' /km' : ''}</td><td class="n gris">${a ? fecha(a.t).slice(4) : ''}</td>${rec.length ? h`<td class="n">${y ? reloj(y) : ''}</td>` : ''}</tr>` })}</tbody></table>${rec.length ? h`<p class="nota" style="margin-top:12px">«Podrías» es lo que harías a tope en un buen día, calculado con tu mejor ${DIST[rec[0][0]].toLowerCase()} de los últimos tres meses (${reloj(rec[0][1])}, ${corta(D.porId.get(rec[0][2]).t)}) y la fórmula de Riegel. Cuanto más lejos de esa distancia, más optimista.</p>` : ''}` : h`<p class="nota">Salen de las carreras de Strava, cuando está conectado.</p>`}${total && hechos < total ? h`<p class="nota" style="margin-top:12px">Revisadas ${nf(hechos)} de ${nf(total)} actividades de Strava. Se completa solo, poco a poco.</p>` : ''}</div>
+  pon(m, h`<section><div class="cab"><h1>Récords</h1></div><div class="dos"><div><div class="cab"><h2>Mejores esfuerzos</h2><p>El tramo más rápido de cada distancia, aunque la carrera fuese más larga.</p></div>${esf.length ? h`<table class="esf"><thead><tr><th>Distancia</th><th class="n">Tiempo</th><th class="n">Ritmo</th><th class="n">Cuándo</th>${rec ? h`<th class="n">Podrías</th>` : ''}</tr></thead><tbody>${esf.map(k => { const l = D.esfuerzos[k], a = l && D.porId.get(l[0][1]), y = haria(k); return h`<tr ${a ? h`data-id="${a.id}"` : ''}><td>${a ? h`<button class="nom" data-abre="${a.id}">${DIST[k]}</button>` : DIST[k]}</td><td class="n"><b>${l ? reloj(l[0][0]) : ''}</b></td><td class="n gris">${l ? reloj(l[0][0] / KM[k]) + ' /km' : ''}</td><td class="n gris">${a ? fecha(a.t).slice(4) : ''}</td>${rec ? h`<td class="n">${y ? reloj(y) : ''}</td>` : ''}</tr>` })}</tbody></table>${rec ? h`<p class="nota" style="margin-top:12px">«Podrías» es lo que harías a tope en un buen día. Sale de tu mejor marca de los últimos tres meses, ${dist(rec.base.km)} en ${reloj(rec.base.s)}, ${rec.larga ? h`y de cuánto bajas al alargar: ${dist(rec.larga.km)} en ${reloj(rec.larga.s)}.` : 'y de la fórmula de Riegel. Cuanto más lejos de esa distancia, más optimista.'}</p>` : ''}` : h`<p class="nota">Salen de las carreras de Strava, cuando está conectado.</p>`}${total && hechos < total ? h`<p class="nota" style="margin-top:12px">Revisadas ${nf(hechos)} de ${nf(total)} actividades de Strava. Se completa solo, poco a poco.</p>` : ''}</div>
 <div><div class="cab"><h2>Marcas</h2></div><table><tbody>${marcas.map(([n, a, f]) => h`<tr data-id="${a.id}"><td>${n}</td><td class="n"><b>${f(a)}</b></td><td class="n gris"><button data-abre="${a.id}">${fecha(a.t).slice(4)}</button></td></tr>`)}<tr><td>Semana con más horas</td><td class="n"><b>${hm(ms[1])}</b></td><td class="n gris"><button data-sem="${ms[0]}">la del ${fecha(ms[0]).slice(4)}</button></td></tr></tbody></table></div></div></section>
+${rec ? ritmosPie(rec) : ''}
 ${dorsales()}
 <section class="${edd.length ? 'dos' : ''}">${edd.length ? h`<div><div class="cab"><h2>Número de Eddington</h2><p>Si es 20, has hecho al menos 20 km en 20 días distintos. Cada punto cuesta más.</p></div><table><tbody>${edd.map(([f, e, q]) => h`<tr><td><span class="nom"><i style="background:var(--${f})"></i>${FAM[f]}</span></td><td class="n"><b>${e}</b></td><td class="n gris">${q} ${q === 1 ? 'día' : 'días'} de ${e + 1} km para el ${e + 1}</td></tr>`)}</tbody></table></div>` : ''}
 <div><div class="cab"><h2>Hitos</h2><p>Todo lo que llevas acumulado.</p></div><ul class="metas">${hitos.map(([n, c, u, s, un]) => h`<li title="${u ? `${nf(u[0])}${un} el ${fecha(u[1])}` : ''}"><span>${n}</span><div class="barra"><i style="width:${s ? c / s * 100 : 100}%"></i></div><span><b>${nf(c)}</b>${s ? ' de ' + nf(s) : ''}</span></li>`)}</ul>${cerca ? h`<p class="nota" style="margin-top:18px">Lo más cerca: ${nf(cerca[0][3])} ${cerca[0][0].toLowerCase()}. A tu ritmo del último año, hacia el ${fecha(iso(NHOY + Math.ceil(cerca[1]))).slice(4)}.</p>` : ''}</div></section>

@@ -33,3 +33,14 @@ const POR_HORA = { correr: 60, bici: 55, raqueta: 45, fuerza: 30, caminar: 20, s
 export const cargaDe = (x, tuya = {}) => x.p?.length ? x.p.reduce((a, [s, i, j]) => a + s / 36 * ((i + j) / 200) ** 2, 0) : x.f === 'otros' ? 0 : x.m / 60 * (tuya[x.f] ?? POR_HORA[x.f] ?? 0);
 /* Fondo y fatiga día a día, con las mismas medias de 42 y 7 días que la gráfica de Forma. */
 export const proyecta = (F, T, cargas) => cargas.map(c => [F += (c - F) / 42, T += (c - T) / 7]);
+
+/* Lo que harías a pie en otra distancia. Las marcas son [km, segundos, si fue una carrera]. Manda la mejor por la fórmula de Riegel; hacia arriba, si hay una carrera más larga,
+   se usa cuánto bajas tú de verdad al alargar. Un rodaje largo no cuenta: no ibas a tope. */
+export function predice(marcas) {
+  const v = marcas.map(([km, s, r]) => ({ km, s, r })).sort((a, b) => a.s / a.km ** 1.06 - b.s / b.km ** 1.06), base = v[0]; if (!base) return null;
+  const larga = v.filter(q => q.r && q.km >= base.km * 1.4).sort((a, b) => b.km - a.km)[0], e = larga ? Math.min(1.25, Math.log(larga.s / base.s) / Math.log(larga.km / base.km)) : 1.06;
+  const formula = km => base.s * (km / base.km) ** 1.06;
+  return { base, larga, e, formula, en: km => km > base.km ? base.s * (km / base.km) ** e : formula(km), umbral: 3600 / (base.km * (3600 / base.s) ** (1 / 1.06)) };
+}
+/* Lo que queda en el fondo de hoy de un solo día muy grande: [cuánto, qué día]. Las cargas acaban hoy. */
+export const empujon = cargas => cargas.slice(-42).reduce((m, c, i, v) => { const q = c / 42 * (41 / 42) ** (v.length - 1 - i); return q > m[0] ? [q, v.length - 1 - i] : m }, [0, 0]);

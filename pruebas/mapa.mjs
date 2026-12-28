@@ -23,7 +23,7 @@ assert.equal(relativo(ayer), 'ayer'); assert.ok(!relativo(manana).startsWith('ha
 globalThis.FOLGO_HOY = new Date(manana + 'T12:00').getTime(); ponHoy(); assert.equal(relativo(manana), 'hoy', 'cambia de día con el panel abierto');
 globalThis.FOLGO_HOY = '2027-01-02T12:00'; ponHoy(); assert.equal(relativo('2026-12-23'), 'mié 23 dic', 'en enero, lo de hace unos días no lleva año'); assert.equal(relativo('2026-10-01'), 'jue 1 oct 2026');
 // una ruta hecha entreno de rodillo
-const { ics, rutaZwo, zwo, cargaDe, proyecta } = await import('../folgo/web/js/rodillo.js');
+const { ics, rutaZwo, zwo, cargaDe, proyecta, predice, empujon } = await import('../folgo/web/js/rodillo.js');
 assert.equal(Math.round(cargaDe({ f: 'bici', m: 60, p: [[3600, 100, 100, 0, '']] })), 100, 'una hora al FTP son 100'); assert.equal(cargaDe({ f: 'correr', m: 30 }, { correr: 80 }), 40, 'manda lo que te carga a ti'); assert.equal(cargaDe({ f: 'otros', m: 60 }), 0);
 assert.ok(Math.abs(proyecta(0, 0, Array(300).fill(50)).at(-1)[0] - 50) < .1 && proyecta(40, 60, [0])[0][0] < 40, 'el fondo va hacia la carga diaria y baja si paras');
 const r = { time: [], distance: [], altitude: [] }; for (let i = 0; i < 400; i++) { r.time.push(i * 15); r.distance.push(i * 75); r.altitude.push(200 - Math.abs(i - 200)) }      // sube y baja al 1,3 %
@@ -35,4 +35,10 @@ const x = zwo('Umbral <1>', 'a & b', [[300, 50, 70, 85, ''], [60, 90, 90, 0, 'di
 assert.match(x, /^<\?xml/); assert.match(x, /<Warmup Duration="300" PowerLow="0.500" PowerHigh="0.700" Cadence="85">/); assert.match(x, /<SteadyState Duration="60" Power="0.900">/); assert.match(x, /<Cooldown/); assert.ok(!x.includes('<1>') && !x.includes('a & b'));
 const c = ics('Mi, plan', [{ d: '2027-02-28', n: 'Media; larga', m: 90, x: 'Uno\ndos ' + 'ñ'.repeat(90), si: 'puedes' }]), junto = c.replace(/\r\n /g, '');
 assert.ok(c.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75), 'líneas cortas'); assert.match(junto, /DTEND;VALUE=DATE:20270301/); assert.match(junto, /SUMMARY:Media\\; larga \(1 h 30\)/); assert.match(junto, /DESCRIPTION:Solo si puedes\.\\nUno\\ndos/);
+// lo que harías a pie en otra distancia
+const M = 21.0975, solo = predice([[5, 1500, false], [10, 3000, false]]), con = predice([[10, 3000, true], [M, 7200, true]]), rodaje = predice([[10, 3000, true], [M, 8400, false]]);
+assert.equal(predice([]), null); assert.equal(solo.base.km, 10, 'manda la mejor, no la más corta'); assert.equal(Math.round(solo.en(M)), Math.round(3000 * 2.10975 ** 1.06));
+assert.equal(Math.round(con.en(M)), 7200, 'lo que ya has hecho no se adorna'); assert.ok(con.en(42.195) > 2 * 7200 && Math.round(con.en(10)) === 3000); assert.equal(rodaje.larga, undefined, 'un rodaje suave no dice cuánto aguantas');
+assert.ok(con.umbral > 300 && con.umbral < 310, 'lo que aguantas una hora, algo más lento que tu 10K de 50 min');
+assert.equal(empujon([...Array(41).fill(40), 420])[0], 10); assert.equal(empujon([420, ...Array(50).fill(0)])[0], 0, 'lo de hace más de seis semanas ya no pesa');
 console.log('mapa: bien');

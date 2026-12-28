@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.24 (28/12/2026)
+
+- Récords te da tus ritmos para entrenar a pie: suave, media maratón, umbral y series, sacados de tus marcas de tres meses.
+- «Podrías» ya no es tan optimista en distancias largas: usa cuánto bajas tú de verdad al alargar, si tienes una carrera larga reciente. También la previsión de tu cita.
+- Plan enseña cómo es una semana cualquiera: qué cae cada día y cuánto rato.
+- Tendencias avisa cuando buena parte del fondo viene de un solo día muy grande, que no es forma ganada.
+
 ## 1.7.23 (28/12/2026)
 
 - La Forma ya no se fía del fondo de intervals.icu si allí faltan entrenos que Folgo sí tiene: en ese caso lo calcula con todos los tuyos. También la previsión del plan.
