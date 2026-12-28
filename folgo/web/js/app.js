@@ -35,7 +35,7 @@ const tema = () => { $('#tema').textContent = document.documentElement.dataset.t
 $('#tema').onclick = () => { const t = document.documentElement.dataset.tema === 'claro' ? 'oscuro' : 'claro'; document.documentElement.dataset.tema = t; localStorage.setItem('tema', t); tema(); pinta(true) };
 const sinRed = $('#red').textContent, red = () => { $('#red').textContent = sinRed; $('#red').hidden = navigator.onLine }; addEventListener('online', red); addEventListener('offline', red); red();
 if (!['demo', 'navegador'].some(k => k in document.documentElement.dataset)) navigator.serviceWorker?.register('/sw.js').catch(() => { });
-$('#salir').onclick = async () => { await api('/salir', {}); await globalThis.caches?.delete('folgo'); await globalThis.caches?.delete('folgo-llega'); location.href = '/acceso' };
+$('#salir').onclick = async () => { await api('/salir', {}); await globalThis.caches?.delete('folgo'); await globalThis.caches?.delete('folgo-llega'); sessionStorage.removeItem('previos'); location.href = '/acceso' };
 // lo pegado llega a veces con un espacio de más: se quita a la vista, no solo al enviar
 addEventListener('input', e => { if (e.inputType === 'insertFromPaste' && e.target.matches('[type=password],[autocomplete=one-time-code]') && e.target.value !== e.target.value.trim()) e.target.value = e.target.value.trim() });
 // tocar la sección en la que ya estás sube arriba, como en cualquier aplicación

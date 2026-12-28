@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.10.1 (29/12/2026)
+
+- «Deshacer» en el plan sigue ahí después de recargar la página, hasta que cierras la pestaña o sales.
+- Hoy cuenta aparte lo que depende de una condición, «si puedes», y así cuadra con el plan. También se ve en «Esta semana».
+- Una cita del plan que no es deporte, como el fisio, ya no queda como entreno «sin hacer».
+- Al cambiar un deporte de día en todas las semanas, sale elegido el que más haces.
+
 ## 1.10.0 (29/12/2026)
 
 - Añade al plan sin escribir: elige entre las sesiones que ya has hecho o que ya tienes, con buscador. En ordenador se arrastran al calendario; en el móvil se toca una y luego el día, o los días.
