@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.9.0 (28/12/2026)
+
+- El calendario del plan se ajusta a tu gusto: cuántas semanas ves, tamaño, color, qué datos enseña y qué deportes. Lo que ves es lo que sale al imprimir, en horizontal o en vertical.
+- Pasas a las semanas de antes o de después sin abrir el plan entero.
+- «Deshacer» recupera el plan de antes de tu último cambio, y puedes ir hacia atrás varias veces.
+- Una sesión se repite una semana después con un botón, con sus tramos de rodillo.
+
 ## 1.8.0 (28/12/2026)
 
 - Plan tiene un calendario de verdad: arrastra una sesión a otro día, púlsala para cambiarla, añade las que quieras o quítalas. También puedes empezar un plan a mano, sin archivo.
