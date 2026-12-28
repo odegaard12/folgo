@@ -23,10 +23,13 @@ En **Plan** pulsas «Traer un plan» y eliges un archivo `.json`. Sustituye al q
 | `b` | Bloques del plan, cada uno con el día en que empieza (`d`) y una explicación (`x`) |
 | `s` | Sesiones: día (`d`), deporte (`f`), minutos (`m`), explicación (`x`) y, si hace falta, una condición (`si`) |
 | `f` | `raqueta`, `correr`, `caminar`, `bici`, `suave`, `agua`, `fuerza` u `otros` |
+| `e` | `si` si la diste por hecha a mano y `no` si la saltaste. Lo pone Folgo |
 | `p` | Tramos de bici: segundos, potencia al empezar y al acabar en % del FTP, cadencia (0 si da igual) y el texto que sale en pantalla |
 | `r` | Reglas que quieres tener a la vista: título (`t`) y texto (`x`) |
 
 Hasta 500 sesiones y 64 KB. Folgo da una sesión por hecha si ese día hay un entreno de ese deporte; si no, si lo hay en la misma semana y no cuenta ya para otra.
+
+Desde la propia página puedes pasar una sesión a otro día, marcarla como hecha si no la grabaste, o saltarla.
 
 ## Al rodillo
 

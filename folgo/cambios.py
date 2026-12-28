@@ -1,7 +1,7 @@
 """Lo que se cambia a mano desde el panel, comprobado antes de guardarlo."""
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from . import bd, datos, unir
 from .deportes import FAMILIA
@@ -116,6 +116,8 @@ def _plan(x):
             n = {"d": dia(s["d"]), "f": s["f"], "n": _texto(s["n"], 80), "m": _num(s["m"], 1, 1440), "x": _texto(s.get("x", ""), 1500, True)}
             if s.get("si"):
                 n["si"] = _texto(s["si"], 300)
+            if s.get("e") in ("si", "no"):
+                n["e"] = s["e"]
             if s.get("p"):
                 n["p"] = [[_num(t[0], 1, 36000), _num(t[1], 20, 250), _num(t[2], 20, 250), _num(t[3], 0, 200), _texto(t[4], 200, True)] for t in s["p"]]
             sesiones.append(n)
@@ -126,6 +128,42 @@ def _plan(x):
         raise Fallo(400, "Ese archivo no es un plan de Folgo") from None
 
 
+def _sesion(x):
+    """Cambia de día una sesión del plan, o la da por hecha o por saltada. Va con su día y su nombre: si el plan ya es otro, no se toca."""
+    p = bd.leer("plan")
+    try:
+        s = p["s"][x["i"]] if type(x["i"]) is int and x["i"] >= 0 else None
+        if (s["d"], s["n"]) != (x["d"], x["n"]) or x.get("e") not in ("si", "no", None):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, IndexError):
+        raise Fallo(409, "El plan ha cambiado. Vuelve a abrir la página.") from None
+    if "a" in x:
+        s["d"] = x["a"]
+    if "e" in x:
+        s["e"] = x["e"]
+    bd.guardar("plan", _plan(p))
+
+
+def _molestia(x):
+    """Lo que te duele y cuánto, de 0 a 10, un número por día."""
+    if x is None:
+        return bd.guardar("molestia", None)
+    m = bd.leer("molestia") or {"n": "", "d": {}}
+    try:
+        if "n" in x:
+            m["n"] = _texto(x["n"], 40)
+        if "dia" in x:
+            dia = date.fromisoformat(x["dia"])
+            if not date(2000, 1, 1) <= dia <= date.today() + timedelta(days=1) or x["v"] is not None and (type(x["v"]) is not int or not 0 <= x["v"] <= 10):
+                raise ValueError
+            m["d"] = {k: v for k, v in {**m["d"], dia.isoformat(): x["v"]}.items() if v is not None}
+        if not m["n"]:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise Fallo(400, "Revisa el nombre, el día y el número") from None
+    bd.guardar("molestia", m)
+
+
 def ajustar(d):
     if "dorsales" in d:
         _dorsales(d["dorsales"])
@@ -133,6 +171,10 @@ def ajustar(d):
         bd.guardar("cita", d["cita"] and _cita(d["cita"]))
     if "plan" in d:
         bd.guardar("plan", d["plan"] and _plan(d["plan"]))
+    if "sesion" in d:
+        _sesion(d["sesion"])
+    if "molestia" in d:
+        _molestia(d["molestia"])
     if "metas" in d:
         m = d["metas"]
         if not isinstance(m, dict) or not all(k in datos.METAS and isinstance(v, (int, float)) and 0 <= v <= 10000

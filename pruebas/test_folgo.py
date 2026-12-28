@@ -66,6 +66,44 @@ class Plan(unittest.TestCase):
                 cambios.ajustar({"plan": mal})
 
 
+class Sesion(unittest.TestCase):
+    def setUp(self):
+        cambios.ajustar({"plan": {"n": "Mi plan", "s": [{"d": "2027-01-12", "f": "bici", "n": "Uno", "m": 60}, {"d": "2027-01-14", "f": "bici", "n": "Dos", "m": 60}]}})
+        self.addCleanup(cambios.ajustar, {"plan": None})
+
+    def cambiar(self, **k):
+        cambios.ajustar({"sesion": {"i": 0, "d": "2027-01-12", "n": "Uno", **k}})
+        return datos.todo()["plan"]["s"]
+
+    def test_se_mueve_se_salta_y_vuelve(self):
+        self.assertEqual(self.cambiar(e="no")[0]["e"], "no")
+        self.assertNotIn("e", self.cambiar(e=None)[0])
+        self.assertEqual([s["n"] for s in self.cambiar(a="2027-01-15")], ["Dos", "Uno"])
+
+    def test_no_toca_otra_ni_guarda_nada_raro(self):
+        for mal in ({"n": "Dos"}, {"i": 9}, {"i": -1}, {"i": True}, {"i": "0"}, {"a": "ayer"}, {"e": "<b>"}, {"e": 1}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                self.cambiar(**mal)
+        with self.assertRaises(cambios.Fallo):
+            cambios.ajustar({"sesion": 3})
+        self.assertEqual([s["n"] for s in datos.todo()["plan"]["s"]], ["Uno", "Dos"])
+
+
+class Molestia(unittest.TestCase):
+    def test_se_apunta_se_cambia_y_se_quita(self):
+        self.addCleanup(cambios.ajustar, {"molestia": None})
+        with self.assertRaises(cambios.Fallo):
+            cambios.ajustar({"molestia": {"dia": "2026-05-01", "v": 3}})     # antes hay que decir qué
+        cambios.ajustar({"molestia": {"n": " Rodilla "}})
+        cambios.ajustar({"molestia": {"dia": "2026-05-01", "v": 0}})
+        self.assertEqual(datos.todo()["molestia"], {"n": "Rodilla", "d": {"2026-05-01": 0}})
+        for mal in ({"n": ""}, {"dia": "2026-05-01"}, {"dia": "2026-05-01", "v": 11}, {"dia": "2026-05-01", "v": True}, {"dia": "2199-01-01", "v": 1}, {"dia": "x", "v": 1}, 5):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"molestia": mal})
+        cambios.ajustar({"molestia": {"dia": "2026-05-01", "v": None}})
+        self.assertEqual(datos.todo()["molestia"]["d"], {})
+
+
 class Unir(unittest.TestCase):
     def n(self, *filas):
         return len(unir.agrupar(filas))

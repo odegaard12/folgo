@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.7.19 (28/12/2026)
+
+- En Plan, cada sesión se puede pasar a otro día, dar por hecha o saltar. Lo que saltas deja de contar en la semana.
+- Cuerpo tiene un apartado para seguir una molestia: la apuntas cada día del 0 al 10, también desde Hoy, y ves si va a más o a menos. Se borra con tus datos de salud.
+
 ## 1.7.18 (28/12/2026)
 
 - Página nueva, «Plan»: traes tus entrenos de las próximas semanas en un archivo y Folgo te dice qué toca hoy, tacha lo que vas haciendo y enseña las reglas a mano. Tu plan se queda en tu servidor.
