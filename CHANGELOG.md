@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.23 (28/12/2026)
+
+- La Forma ya no se fía del fondo de intervals.icu si allí faltan entrenos que Folgo sí tiene: en ese caso lo calcula con todos los tuyos. También la previsión del plan.
+
 ## 1.7.22 (28/12/2026)
 
 - Plan enseña adónde te lleva: el fondo que tendrías si lo cumples, cómo llegarías a tu cita y qué semanas suben más de lo habitual.

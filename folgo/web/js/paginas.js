@@ -17,12 +17,13 @@ const alModo = (el, f) => el.addEventListener('click', e => { const b = e.target
 const dias = (a, b) => Array.from({ length: num(b) - num(a) + 1 }, (_, i) => iso(num(a) + i));
 const nombre = a => h`<button class="nom ${/\S{25}/.test(a.n) ? 'parte' : ''}" data-abre="${a.id}"><i style="background:var(--${a.f})" title="${FAM[a.f]}"></i>${a.n || dep(a.s)}</button>`;
 
-/* Fondo y fatiga: los de intervals.icu si están al día; si no, calculados con la carga propia. */
+/* Fondo y fatiga: los de intervals.icu si están al día y completos; si no, calculados con la carga propia.
+   Si el propio sale bastante mayor es que a intervals.icu le faltan entrenos que aquí sí están. */
 let _forma; export function forma() {
   if (_forma?.d === D) return _forma;
   const n0 = num(D.acts[0].t), N = Math.max(1, NHOY - n0 + 1), c = Array(N).fill(0); D.acts.forEach(a => { if (num(a.t) <= NHOY) c[num(a.t) - n0] += a.l });   // un reloj mal en hora puede traer una de mañana
-  const ajena = ultimos('fondo', 14).length >= 10; let F = 0, T = 0; const x = [], fondo = [], fatiga = [];
-  c.forEach((v, i) => { F += (v - F) / 42; T += (v - T) / 7; const k = iso(n0 + i), b = ajena && D.bien.get(k); x.push(k); fondo.push(b?.fondo ?? (ajena ? null : F)); fatiga.push(b?.fatiga ?? (ajena ? null : T)) });
+  let F = 0, T = 0; const x = [], fondo = [], fatiga = []; c.forEach((v, i) => { x.push(iso(n0 + i)); fondo.push(F += (v - F) / 42); fatiga.push(T += (v - T) / 7) });
+  const u = ultimos('fondo', 14), ajena = u.length >= 10 && F <= u[0] * 1.1; if (ajena) x.forEach((k, i) => { const b = D.bien.get(k); fondo[i] = b?.fondo ?? null; fatiga[i] = b?.fatiga ?? null });
   return _forma = { d: D, x, fondo, fatiga, ajena };
 }
 const ultimos = (campo, n, hasta = NHOY) => Array.from({ length: n }, (_, i) => D.bien.get(iso(hasta - i))?.[campo]).filter(v => v > 0);
