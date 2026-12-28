@@ -1,10 +1,10 @@
-import { h, pon, $, $$, api, num, iso, HOY, NHOY, ponHoy, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, guardado, recordar, globo, plural } from './util.js';
+import { h, pon, $, $$, api, num, iso, HOY, NHOY, ponHoy, ds, lunes, fecha, corta, relativo, nf, hm, reloj, suma, media, ritmo, FAM, dep, color, SEM, MES, avisar, baja, guardado, recordar, globo, plural } from './util.js';
 import { bloque, chispa, suaviza, graf, leyenda } from './graficas.js';
 import { roda } from './roda.js';
 import { Mapa, decodificar, aMundo, saltos, cuadros, mayorBloque, ladoKm } from './mapa.js';
 import { abrir } from './ficha.js';
 import { verAnio } from './anio.js';
-import { planHoy, previsto } from './plan.js';
+import { planHoy, previsto, quedaHoy } from './plan.js';
 
 export let D;
 export const usar = d => { ponHoy(); D = d; D.porId = new Map(D.acts.map(a => [a.id, a])); D.bien = new Map(D.bienestar.map(b => [b.dia, b])) };
@@ -59,11 +59,13 @@ function consejo() {
   p += seg >= 5 ? -2 : seg >= 3 ? -1 : 0; const van = seg + (hechos.has(NHOY) ? 1 : 0); r.push(['Seguidos', `${van} ${van === 1 ? 'día' : 'días'}`, seg >= 5 ? 'el cuerpo pide un descanso' : seg >= 3 ? 'ya empiezan a pesar' : seg ? 'sin problema' : D.acts.some(a => num(a.t) === NHOY - 1) ? 'ayer, algo suave' : van ? 'empiezas hoy' : 'ayer, sin entreno']);
   const gim = D.acts.findLast(a => a.f === 'fuerza'); const d = gim && NHOY - num(gim.t); if (d < 60) { r.push(['Gimnasio', d > 1 ? `hace ${d} días` : d ? 'ayer' : 'hoy', d > 5 ? 'ya toca' : 'al día']) }
   const [lleva, , hi] = habitual(); if (rel < -.3 || lleva > hi) p = Math.min(p, -1);      // muy cargado no es día de «nada te frena»
+  const mal = D.molestia?.d[HOY] >= 4; if (mal) p = Math.min(p, -1);      // con dolor no es día de apretar
   const c = proxima(), cerca = c?.faltan > 0 && c.faltan <= 3; if (cerca) p = Math.min(p, -1);      // en los últimos días ya no se gana forma, solo cansancio
-  const espera = c?.faltan === 0 && !cumplida(), t = hoy.length && !espera ? ['Hoy ya has cumplido', `${hoy.length === 1 ? hoy[0].n || dep(hoy[0].s) : hoy.length + ' actividades'}, ${hm(suma(hoy, a => a.m))}. Ahora toca recuperar.`]
+  const falta = quedaHoy(), espera = c?.faltan === 0 && !cumplida(), t = hoy.length && !espera && falta.length ? ['Hoy aún te falta', `${falta.map(x => `${x.n}, ${hm(x.m * 60)}`).join(', y ')}. Ya llevas ${hm(suma(hoy, a => a.m))} de ${hoy.length === 1 ? hoy[0].n || dep(hoy[0].s) : hoy.length + ' actividades'}.`]
+    : hoy.length && !espera ? ['Hoy ya has cumplido', `${hoy.length === 1 ? hoy[0].n || dep(hoy[0].s) : hoy.length + ' actividades'}, ${hm(suma(hoy, a => a.m))}. Ahora toca recuperar.`]
     : espera ? ['Hoy es el día', `${c.nombre}. El trabajo ya está hecho: sal con calma y disfruta.`]
     : poco ? ['Hoy, a tu ritmo', NHOY - num(D.acts[0].t) >= 60 ? 'Llevas unas semanas con poco movimiento. Empieza suave y ve subiendo.' : 'Folgo todavía te está conociendo. Con un par de semanas de entrenos empezará a aconsejarte.']
-    : p <= -3 ? ['Hoy, descansa', rel < -.12 || seg >= 3 ? 'Llevas mucha carga encima. Parar hoy te hace mejorar más que entrenar.' : 'Tu cuerpo pide parar. Duerme y recupera antes de volver a apretar.'] : p < 0 ? ['Hoy, algo suave', cerca ? `${c.faltan === 1 ? 'Mañana es' : `En ${c.faltan} días es`} ${c.nombre}. Llega descansado: ahora ya no se gana forma.` : 'Un paseo, movilidad o un rodaje tranquilo. Deja lo duro para cuando el cuerpo esté más fresco.']
+    : p <= -3 ? ['Hoy, descansa', rel < -.12 || seg >= 3 ? 'Llevas mucha carga encima. Parar hoy te hace mejorar más que entrenar.' : 'Tu cuerpo pide parar. Duerme y recupera antes de volver a apretar.'] : p < 0 ? ['Hoy, algo suave', mal ? `Has apuntado un ${D.molestia.d[HOY]} en «${D.molestia.n}». Si te mueves, que sea con algo que no lo despierte.` : cerca ? `${c.faltan === 1 ? 'Mañana es' : `En ${c.faltan} días es`} ${c.nombre}. Llega descansado: ahora ya no se gana forma.` : 'Un paseo, movilidad o un rodaje tranquilo. Deja lo duro para cuando el cuerpo esté más fresco.']
       : p >= 2 && !ojo.length ? ['Hoy, a por todas', 'Has recuperado bien y tienes buena forma. Buen día para series, partido o tirada larga.'] : ['Hoy, entreno normal', `${ojo[0] || 'Nada te frena'}. Haz lo que tenías pensado, sin forzar de más.`];
   return { t, r };
 }
@@ -243,12 +245,21 @@ function apunta(m, recarga) {
   const manda = async (x, dice) => { try { await api('/api/ajustes', { molestia: x }); const y = scrollY; await recarga(); scrollTo(0, y); avisar(dice) } catch (e) { avisar(e.message) } };
   $$('[data-mol]', m).forEach(s => s.onchange = () => manda({ dia: s.dataset.mol, v: s.value === '' ? null : +s.value }, 'Apuntado.'));
   const f = $('#molf', m), q = $('[data-nomol]', m); if (f) f.onsubmit = e => { e.preventDefault(); manda({ n: f.elements.n.value }, 'Listo. Ya puedes apuntarla cada día, también desde Hoy.') };
+  const k = $('[data-copia]', m); if (k) k.onclick = async () => { const s = `${D.molestia.n}, de 0 a 10\n` + diario(D.molestia).map(([d, v, l]) => `${corta(d)}: ${v ?? 'sin apuntar'}. ${l || 'Nada apuntado'}.`).join('\n'); try { await navigator.clipboard.writeText(s); avisar('Copiado.') } catch { baja(new Blob([s], { type: 'text/plain' }), 'molestia.txt') } };
   if (q) q.onclick = () => { if (q.dataset.seguro) return manda(null, 'Borrado.'); q.dataset.seguro = 1; q.textContent = 'Púlsalo otra vez: se borra lo apuntado' };
+}
+/* Las dos últimas semanas: el número de cada día y los entrenos de ese día. */
+const diario = M => Array.from({ length: 14 }, (_, i) => iso(NHOY - i)).map(d => [d, M.d[d], D.acts.filter(a => a.t.slice(0, 10) === d).map(a => `${a.n || dep(a.s)}, ${hm(a.m)}`).join('; ')]);
+/* Tras qué deporte amanece peor. Solo se dice con cuatro días o más de cada lado y un punto entero de diferencia. */
+function trasQue(M) {
+  const tras = {}; Object.entries(M.d).forEach(([d, v]) => { const n = num(d) - 1, l = new Set(D.acts.filter(a => num(a.t) === n).map(a => a.f)); for (const f of Object.keys(FAM)) { const q = tras[f] ||= [[], []]; q[l.has(f) ? 0 : 1].push(v) } });
+  const l = Object.entries(tras).filter(([, [a, b]]) => a.length >= 4 && b.length >= 4).map(([f, [a, b]]) => [f, media(a), media(b), a.length]).filter(q => q[1] - q[2] >= 1).sort((a, b) => b[1] - b[2] - a[1] + a[2]);
+  return l.length ? h`<p>El día después de ${FAM[l[0][0]].toLowerCase()} apuntas ${nf(l[0][1], 1)} de media; los demás días, ${nf(l[0][2], 1)}. Son ${l[0][3]} días: una pista, no una prueba.</p>` : '';
 }
 function molestias() {
   const M = D.molestia; if (!M) return h`<section><div class="cab"><h2>Una molestia</h2><p>¿Te duele algo al entrenar? Ponle nombre y apunta cada día un número del 0 al 10. Verás si va a más o a menos.</p></div><form class="form" id="molf"><label>Qué quieres seguir<input name="n" required maxlength="40" placeholder="Rodilla derecha"></label><button class="boton">Empezar</button></form></section>`;
   const dia = k => M.d[iso(NHOY - k)], tr = (a, b) => { const l = Array.from({ length: b - a }, (_, i) => dia(a + i)).filter(v => v != null); return l.length > 2 ? media(l) : null }, x = tr(0, 7), y = tr(7, 14);
-  return h`<section id="molestia"><div class="cab"><h2>${M.n}</h2><span class="gris">${x == null ? '' : `media de 7 días ${nf(x, 1)}${y == null ? '' : x - y > .4 ? `, a más: la semana anterior ${nf(y, 1)}` : y - x > .4 ? `, a menos: la semana anterior ${nf(y, 1)}` : ', como la semana anterior'}`}</span><p>De 0, nada, a 10, el peor dolor. Si va a más o no se va, que te lo miren.</p></div><p class="mol"><label>Hoy<select data-mol="${HOY}">${NUMS(dia(0))}</select></label><label>Ayer<select data-mol="${iso(NHOY - 1)}">${NUMS(dia(1))}</select></label></p>${Object.keys(M.d).length ? h`<div id="mo"></div>` : ''}<p><button class="plano" data-nomol>Dejar de seguirla</button></p></section>`;
+  return h`<section id="molestia"><div class="cab"><h2>${M.n}</h2><span class="gris">${x == null ? '' : `media de 7 días ${nf(x, 1)}${y == null ? '' : x - y > .4 ? `, a más: la semana anterior ${nf(y, 1)}` : y - x > .4 ? `, a menos: la semana anterior ${nf(y, 1)}` : ', como la semana anterior'}`}</span><p>De 0, nada, a 10, el peor dolor. Si va a más o no se va, que te lo miren.</p></div><p class="mol"><label>Hoy<select data-mol="${HOY}">${NUMS(dia(0))}</select></label><label>Ayer<select data-mol="${iso(NHOY - 1)}">${NUMS(dia(1))}</select></label></p>${Object.keys(M.d).length ? h`<div id="mo"></div>${trasQue(M)}<details class="tabla"><summary>Día a día, para enseñárselo a quien te trate</summary><div class="desliza entera"><table><thead><tr><th>Día</th><th class="n">Molestia</th><th>Lo que hiciste</th></tr></thead><tbody>${diario(M).map(([d, v, l]) => h`<tr><td>${corta(d)}</td><td class="n">${v ?? ''}</td><td>${l || 'nada apuntado'}</td></tr>`)}</tbody></table></div><p><button class="boton" data-copia>Copiar como texto</button></p></details>` : ''}<p><button class="plano" data-nomol>Dejar de seguirla</button></p></section>`;
 }
 function pintaMolestia() {
   if (!$('#mo')) return; const k = Object.keys(D.molestia.d).sort(), x = dias([k[0], iso(NHOY - 13)].sort()[0], HOY).slice(-180), y = x.map(d => D.molestia.d[d] ?? null);

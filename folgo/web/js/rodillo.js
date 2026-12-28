@@ -27,3 +27,9 @@ export function rutaZwo(s, min) {
   t.forEach(([dt], n) => { const w = Math.min(100, Math.max(45, 60 + 7 * pend[n])); seg += dt * k; peso += dt * k * w; if (seg >= 60) cierra() }); cierra();
   return sale;
 }
+
+/* La carga que daría una sesión: con tramos, por su potencia; si no, por lo que te suele cargar una hora de ese deporte. */
+const POR_HORA = { correr: 60, bici: 55, raqueta: 45, fuerza: 30, caminar: 20, suave: 12 };
+export const cargaDe = (x, tuya = {}) => x.p?.length ? x.p.reduce((a, [s, i, j]) => a + s / 36 * ((i + j) / 200) ** 2, 0) : x.f === 'otros' ? 0 : x.m / 60 * (tuya[x.f] ?? POR_HORA[x.f] ?? 0);
+/* Fondo y fatiga día a día, con las mismas medias de 42 y 7 días que la gráfica de Forma. */
+export const proyecta = (F, T, cargas) => cargas.map(c => [F += (c - F) / 42, T += (c - T) / 7]);

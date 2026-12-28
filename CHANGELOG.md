@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.22 (28/12/2026)
+
+- Plan enseña adónde te lleva: el fondo que tendrías si lo cumples, cómo llegarías a tu cita y qué semanas suben más de lo habitual.
+- La molestia que sigues tiene un día a día con lo que hiciste, para enseñárselo a quien te trate, y dice tras qué deporte amaneces peor cuando hay días bastantes.
+- Hoy ya no da el día por cumplido si el plan aún tiene algo pendiente, y con un 4 o más de molestia no te anima a apretar.
+
 ## 1.7.21 (28/12/2026)
 
 - Guarda tu FTP en Plan y cada entreno de bici te dice sus vatios. Con intervals.icu conectado cambia también allí, y si no coinciden te avisa.

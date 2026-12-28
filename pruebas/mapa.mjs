@@ -23,7 +23,9 @@ assert.equal(relativo(ayer), 'ayer'); assert.ok(!relativo(manana).startsWith('ha
 globalThis.FOLGO_HOY = new Date(manana + 'T12:00').getTime(); ponHoy(); assert.equal(relativo(manana), 'hoy', 'cambia de día con el panel abierto');
 globalThis.FOLGO_HOY = '2027-01-02T12:00'; ponHoy(); assert.equal(relativo('2026-12-23'), 'mié 23 dic', 'en enero, lo de hace unos días no lleva año'); assert.equal(relativo('2026-10-01'), 'jue 1 oct 2026');
 // una ruta hecha entreno de rodillo
-const { ics, rutaZwo, zwo } = await import('../folgo/web/js/rodillo.js');
+const { ics, rutaZwo, zwo, cargaDe, proyecta } = await import('../folgo/web/js/rodillo.js');
+assert.equal(Math.round(cargaDe({ f: 'bici', m: 60, p: [[3600, 100, 100, 0, '']] })), 100, 'una hora al FTP son 100'); assert.equal(cargaDe({ f: 'correr', m: 30 }, { correr: 80 }), 40, 'manda lo que te carga a ti'); assert.equal(cargaDe({ f: 'otros', m: 60 }), 0);
+assert.ok(Math.abs(proyecta(0, 0, Array(300).fill(50)).at(-1)[0] - 50) < .1 && proyecta(40, 60, [0])[0][0] < 40, 'el fondo va hacia la carga diaria y baja si paras');
 const r = { time: [], distance: [], altitude: [] }; for (let i = 0; i < 400; i++) { r.time.push(i * 15); r.distance.push(i * 75); r.altitude.push(200 - Math.abs(i - 200)) }      // sube y baja al 1,3 %
 const dura = p => p.reduce((a, q) => a + q[0], 0) / 60, entera = rutaZwo(r, 0), media = rutaZwo(r, 45);
 assert.ok(Math.abs(dura(entera) - 100) < 2 && Math.abs(dura(media) - 45) < 2, 'dura lo que pides'); assert.ok(entera[0][1] > 65 && entera.at(-1)[1] < 55, 'subir cuesta más que bajar');

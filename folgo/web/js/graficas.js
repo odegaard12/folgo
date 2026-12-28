@@ -43,7 +43,7 @@ export function graf(el, o) {
       q.y.forEach((y, i) => { if (y == null) return; if (i - prev > hueco) abre = true; d += `${abre ? 'M' : 'L'}${X(i).toFixed(1)},${Y(y).toFixed(1)}${abre ? 'h0' : ''}`;   // el h0 deja un punto si el día está suelto
         abre = false; prev = i });
       if (q.tipo === 'area') s += `<path d="${d}L${X(prev)},${Y(Math.max(lo, 0))}L${X(q.y.findIndex(y => y != null))},${Y(Math.max(lo, 0))}Z" fill="${q.color}" opacity=".14"/>`;
-      s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.ancho || 2}" stroke-linejoin="round" stroke-linecap="round" ${q.op ? `opacity="${q.op}"` : ''}/>`;
+      s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.ancho || 2}" stroke-linejoin="round" stroke-linecap="round" ${q.raya ? 'stroke-dasharray="2 6"' : ''} ${q.op ? `opacity="${q.op}"` : ''}/>`;
     });
     if (o.meta) s += `<line class="meta" x1="${L}" x2="${W - R}" y1="${Y(o.meta)}" y2="${Y(o.meta)}"/>`;
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" tabindex="0" role="img" aria-label="${o.titulo || 'Gráfica'}. Usa las flechas para recorrerla.">${s}<g class="cruz" visibility="hidden"><line y1="${T}" y2="${H - B}"/>${rest.map(q => `<circle r="4.5" fill="${q.color}"/>`).join('')}</g></svg>`;
@@ -74,7 +74,7 @@ export const tabla = o => {
   return h`<div class="desliza"><table><thead><tr><th>Fecha</th>${junto ? h`<th class="n">Total</th>` : ''}${ss.map(s => h`<th class="n">${s.n}</th>`)}</tr></thead><tbody>${filas.map(([x, i]) => h`<tr><td>${o.dia ? o.dia(x) : o.sinAnio ? corta(x) : /^\d{4}-/.test(x) ? fecha(x) : x}</td>${junto ? h`<td class="n"><b>${f(ss[0], ss.reduce((a, s) => a + (s.y[i] || 0), 0))}</b></td>` : ''}${ss.map(s => h`<td class="n">${f(s, s.y[i])}</td>`)}</tr>`)}</tbody></table></div>`;
 };
 
-export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i class="${s.tipo}" style="background:${s.color}"></i>${s.n}</li>`)}</ul>`;
+export const leyenda = ss => h`<ul class="leyenda">${ss.map(s => h`<li><i class="${s.tipo}${s.raya ? ' raya' : ''}" style="background:${s.color};color:${s.color}"></i>${s.n}</li>`)}</ul>`;
 /* Un día por barra, si caben. Si quedarían como un código de barras, la media de cada semana o de cada mes. */
 export function porTramos(o, ancho) {
   if (ancho / o.x.length >= 4) return o;
