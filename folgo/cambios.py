@@ -131,8 +131,11 @@ def _plan(x):
 
 
 def _sesion(x):
-    """Cambia de día una sesión del plan, o la da por hecha o por saltada. Va con su día y su nombre: si el plan ya es otro, no se toca."""
+    """Añade una sesión al plan, o cambia, quita, mueve o da por hecha una que ya está. Va con su día y su nombre: si el plan ya es otro, no se toca."""
     p = bd.leer("plan")
+    if isinstance(x, dict) and "nueva" in x:
+        p = p or {"n": "Mi plan", "s": []}
+        return bd.guardar("plan", _plan({**p, "s": [*p["s"], x["nueva"]]}))
     try:
         s = p["s"][x["i"]] if type(x["i"]) is int and x["i"] >= 0 else None
         if (s["d"], s["n"]) != (x["d"], x["n"]) or x.get("e") not in ("si", "no", None):
@@ -143,7 +146,15 @@ def _sesion(x):
         s["d"] = x["a"]
     if "e" in x:
         s["e"] = x["e"]
-    bd.guardar("plan", _plan(p))
+    if "pon" in x:
+        n = x["pon"] if isinstance(x["pon"], dict) else {}
+        n = {k: n.get(k) for k in ("f", "n", "m", "x")}
+        if (n["f"], n["m"]) != (s["f"], s["m"]):
+            s.pop("p", None)    # los tramos eran de la sesión de antes
+        s.update(n)
+    if x.get("quita") is True:
+        p["s"].remove(s)
+    bd.guardar("plan", _plan(p) if p["s"] else None)
 
 
 def _molestia(x):

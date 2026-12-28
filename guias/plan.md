@@ -2,7 +2,9 @@
 
 ## El plan
 
-En **Plan** pulsas «Traer un plan» y eliges un archivo `.json`. Sustituye al que hubiera. Se guarda en tu servidor, va dentro de la copia de tus datos y se quita desde la misma página.
+En **Plan** pulsas «Traer un plan» y eliges un archivo `.json`. Sustituye al que hubiera. Se guarda en tu servidor, va dentro de la copia de tus datos y se quita desde la misma página. También puedes empezarlo a mano, sin archivo.
+
+En el **Calendario** arrastras una sesión a otro día, la pulsas para cambiarla o quitarla y añades otras con el «+» de cada día. «Imprimir» saca lo que estés viendo: cuatro semanas en una hoja, o el plan entero. En «Una semana cualquiera» cambias un deporte de día en todas las semanas que quedan.
 
 ```json
 {

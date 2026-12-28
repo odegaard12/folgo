@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.8.0 (28/12/2026)
+
+- Plan tiene un calendario de verdad: arrastra una sesión a otro día, púlsala para cambiarla, añade las que quieras o quítalas. También puedes empezar un plan a mano, sin archivo.
+- Cada semana dice sus horas y su carga, y una gráfica las enseña todas seguidas.
+- Se imprime con el aspecto de Folgo: las próximas cuatro semanas en una hoja, o el plan entero, con las horas, la carga y los días que faltan para tu cita.
+- Puedes cambiar un deporte de día en todas las semanas que quedan, de una vez.
+
 ## 1.7.24 (28/12/2026)
 
 - Récords te da tus ritmos para entrenar a pie: suave, media maratón, umbral y series, sacados de tus marcas de tres meses.

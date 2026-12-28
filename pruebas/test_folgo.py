@@ -81,6 +81,25 @@ class Sesion(unittest.TestCase):
         self.assertNotIn("e", self.cambiar(e=None)[0])
         self.assertEqual([s["n"] for s in self.cambiar(a="2027-01-15")], ["Dos", "Uno"])
 
+    def test_se_edita_se_anade_y_se_quita(self):
+        s = self.cambiar(a="2027-01-13", pon={"f": "correr", "n": "Trote", "m": 30, "x": "Suave"})[0]
+        self.assertEqual((s["d"], s["f"], s["n"], s["m"], s["x"]), ("2027-01-13", "correr", "Trote", 30, "Suave"))
+        cambios.ajustar({"sesion": {"nueva": {"d": "2027-01-10", "f": "suave", "n": "Pilates", "m": 55}}})
+        self.assertEqual([x["n"] for x in datos.todo()["plan"]["s"]], ["Pilates", "Trote", "Dos"])
+        for mal in ({"nueva": {"d": "ayer"}}, {"nueva": 3}, {"i": 0, "d": "2027-01-10", "n": "Pilates", "pon": {"f": "x"}}, {"i": 0, "d": "2027-01-10", "n": "Pilates", "pon": 3}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"sesion": mal})
+        for d, n in (("2027-01-10", "Pilates"), ("2027-01-13", "Trote"), ("2027-01-14", "Dos")):
+            cambios.ajustar({"sesion": {"i": 0, "d": d, "n": n, "quita": True}})
+        self.assertIsNone(datos.todo()["plan"], "sin sesiones no hay plan")
+        cambios.ajustar({"sesion": {"nueva": {"d": "2027-01-10", "f": "suave", "n": "Pilates", "m": 55}}})
+        self.assertEqual(datos.todo()["plan"]["n"], "Mi plan")
+
+    def test_los_tramos_se_quedan_solo_si_sigue_siendo_la_misma(self):
+        cambios.ajustar({"plan": {"n": "P", "s": [{"d": "2027-01-12", "f": "bici", "n": "Uno", "m": 60, "p": [[3600, 60, 60, 0, ""]]}]}})
+        self.assertIn("p", self.cambiar(pon={"f": "bici", "n": "Uno", "m": 60, "x": "Otra nota"})[0])
+        self.assertNotIn("p", self.cambiar(pon={"f": "bici", "n": "Uno", "m": 45, "x": ""})[0])
+
     def test_no_toca_otra_ni_guarda_nada_raro(self):
         for mal in ({"n": "Dos"}, {"i": 9}, {"i": -1}, {"i": True}, {"i": "0"}, {"a": "ayer"}, {"e": "<b>"}, {"e": 1}):
             with self.subTest(mal), self.assertRaises(cambios.Fallo):
