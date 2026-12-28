@@ -2,8 +2,9 @@ import { $, $$, api, h, pon, avisar, globo, quieto, queDia, HOY } from './util.j
 import * as P from './paginas.js';
 import { olvidar } from './graficas.js';
 import { abrir, cambios, repasa } from './ficha.js';
+import { plan } from './plan.js';
 
-const PAG = { hoy: ['Hoy', P.hoy], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
+const PAG = { hoy: ['Hoy', P.hoy], plan: ['Plan', plan], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
 let actual, pase, parte, debe = false, estrena = true;      // solo se anima al abrir: entre pestañas, la página sale ya entera
 const ir = (p, x) => { pase = x; if (location.hash === '#' + p) pinta(); else location.hash = p };
 async function pinta(queda) {
@@ -13,7 +14,7 @@ async function pinta(queda) {
   debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', estrena); if (estrena) setTimeout(() => m.classList.remove('nueva'), 1300); estrena = false; viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
   $$('#nav a, #irdatos').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
-  if (!P.D.acts.length && p !== 'datos' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
+  if (!P.D.acts.length && p !== 'datos' && p !== 'plan' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
   setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);
   try { await PAG[p][1](m, p === 'tendencias' || p === 'records' ? ir : p === 'datos' ? parte : x, recarga) } catch (e) { console.error(e); pon(m, h`<p class="cargando">Algo ha fallado al pintar esta página: ${e.message}</p>`) }
   if (!m.isConnected) return;     // ya estás en otra página: ni se mueve ni se abre nada
@@ -24,6 +25,7 @@ cambios(recarga);
 
 const ICO = {   // solo se ven en el móvil
   hoy: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2', actividades: 'M4 6h16M4 12h16M4 18h10',
+  plan: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   mapa: 'M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', tendencias: 'M3 17l6-7 4 4 8-9',
   cuerpo: 'M3 12h4l3-7 4 14 3-7h4', records: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v6M8.5 20h7', datos: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' };
 pon('#nav', Object.entries(PAG).map(([k, [n]]) => h`<a href="#${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${n}</a>`));

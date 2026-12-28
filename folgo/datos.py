@@ -36,7 +36,7 @@ def todo():
         principal = {(r[0], r[1]): (r[2], r[3]) for r in c.execute("SELECT fuente,id,total,km FROM origen")}
         latidos = {(r[0], r[1]): (json.loads(r[2]), r[3], r[4]) for r in c.execute(
             "SELECT fuente,id,latidos,fin,metros FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
-        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','equipo')")}
+        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','plan','equipo')")}
         equipo = {r[0]: r[1] for r in c.execute("SELECT id,equipo FROM origen WHERE fuente='strava' AND equipo IS NOT NULL")}
         cambiado = {(r[0], r[1]): json.loads(r[2]) for r in c.execute("SELECT fuente,id,cambios FROM correccion")}
         pruebas = {tuple(r) for r in c.execute("SELECT fuente,id FROM origen WHERE prueba=1")}
@@ -76,7 +76,7 @@ def todo():
             "esfuerzos": {k: sorted(esfuerzos[k])[:3] for k in MEDIDAS if k in esfuerzos},
             "recientes": recientes, "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
             "estado": aj.get("estado", {}), "registros": registros, "reglas": aj.get("reglas", []),
-            "manda": aj.get("manda"), "cita": aj.get("cita"), "equipo": aj.get("equipo", {}), "sueltas": aj.get("sueltas", []),
+            "manda": aj.get("manda"), "cita": aj.get("cita"), "plan": aj.get("plan"), "equipo": aj.get("equipo", {}), "sueltas": aj.get("sueltas", []),
             "detalles": [revisadas, registros.get("strava", 0)],
             "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": aj.get("demo", False)}
 

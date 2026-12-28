@@ -22,4 +22,13 @@ const ayer = iso(NHOY - 1), manana = iso(NHOY + 1);
 assert.equal(relativo(ayer), 'ayer'); assert.ok(!relativo(manana).startsWith('hace'), 'un reloj adelantado');
 globalThis.FOLGO_HOY = new Date(manana + 'T12:00').getTime(); ponHoy(); assert.equal(relativo(manana), 'hoy', 'cambia de día con el panel abierto');
 globalThis.FOLGO_HOY = '2027-01-02T12:00'; ponHoy(); assert.equal(relativo('2026-12-23'), 'mié 23 dic', 'en enero, lo de hace unos días no lleva año'); assert.equal(relativo('2026-10-01'), 'jue 1 oct 2026');
+// una ruta hecha entreno de rodillo
+const { rutaZwo, zwo } = await import('../folgo/web/js/rodillo.js');
+const r = { time: [], distance: [], altitude: [] }; for (let i = 0; i < 400; i++) { r.time.push(i * 15); r.distance.push(i * 75); r.altitude.push(200 - Math.abs(i - 200)) }      // sube y baja al 1,3 %
+const dura = p => p.reduce((a, q) => a + q[0], 0) / 60, entera = rutaZwo(r, 0), media = rutaZwo(r, 45);
+assert.ok(Math.abs(dura(entera) - 100) < 2 && Math.abs(dura(media) - 45) < 2, 'dura lo que pides'); assert.ok(entera[0][1] > 65 && entera.at(-1)[1] < 55, 'subir cuesta más que bajar');
+assert.ok(entera.every(q => q[1] >= 45 && q[1] <= 100)); assert.equal(rutaZwo({ ...r, altitude: r.altitude.map(() => null) }, 45).length, 0, 'sin altitud no hay entreno');
+const parada = { ...r, time: r.time.map((t, i) => i < 200 ? t : t + 3600) }; assert.ok(dura(rutaZwo(parada, 0)) < 103, 'la hora del café no se pedalea');
+const x = zwo('Umbral <1>', 'a & b', [[300, 50, 70, 85, ''], [60, 90, 90, 0, 'di "hola"'], [300, 60, 40, 0, '']]);
+assert.match(x, /^<\?xml/); assert.match(x, /<Warmup Duration="300" PowerLow="0.500" PowerHigh="0.700" Cadence="85">/); assert.match(x, /<SteadyState Duration="60" Power="0.900">/); assert.match(x, /<Cooldown/); assert.ok(!x.includes('<1>') && !x.includes('a & b'));
 console.log('mapa: bien');

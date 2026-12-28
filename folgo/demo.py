@@ -49,6 +49,28 @@ def _series(seg, km, pulso, pts, az):
     return s
 
 
+def _plan(hoy):
+    """Diez semanas hasta la media: la segunda en marcha, para que se vea lo hecho, lo de hoy y lo que falta."""
+    ini = hoy - timedelta(days=hoy.weekday() + 14)
+    cal, fin = [600, 45, 65, 85, "Calienta sin prisa"], [420, 60, 45, 85, "Suelta las piernas"]
+    s = []
+    for w in range(10):
+        n, p = 3 + w % 4, 88 + w // 3 * 3
+        umbral = [cal, *[q for i in range(n) for q in ([480, p, p, 90, f"Bloque {i + 1} de {n}"], [240, 55, 55, 85, ""])], fin]
+        for k, f, nombre, m, x, t in (
+                (0, "fuerza", "Gimnasio", 50, "Sentadilla, peso muerto, remo y press: cuatro series de ocho.", None),
+                (1, "bici", f"Umbral {n} × 8 min", sum(q[0] for q in umbral) // 60, "Fuerte pero controlado. En el último bloque deberías poder con uno más.", umbral),
+                (2, "correr", "Rodaje suave", 45, "A ritmo de hablar.", None),
+                (4, "correr", "Series 6 × 800 m", 55, "Con dos minutos de trote entre una y otra.", None),
+                (6, "correr", "Tirada larga", 70 + 6 * w, "Sin mirar el reloj. Los últimos diez minutos, algo más alegres.", None)):
+            s.append({"d": (ini + timedelta(days=7 * w + k)).isoformat(), "f": f, "n": nombre, "m": m, "x": x, **({"p": t} if t else {})})
+    return {"n": "Diez semanas para la media", "s": s,
+            "b": [{"d": ini.isoformat(), "n": "Base", "x": "Coger el hábito y sumar kilómetros suaves."},
+                  {"d": (ini + timedelta(days=28)).isoformat(), "n": "Construir", "x": "Sube la intensidad y la tirada se alarga."},
+                  {"d": (ini + timedelta(days=56)).isoformat(), "n": "Afinar", "x": "Menos volumen y piernas frescas."}],
+            "r": [{"t": "Un día perdido", "x": "No se recupera: sigue con lo que toca."}, {"t": "Si algo duele", "x": "Para y descansa. El plan espera."}]}
+
+
 def preparar():
     az = random.Random(7)
     config.DATOS = Path(tempfile.mkdtemp(prefix="folgo-demo-"))
@@ -124,6 +146,7 @@ def preparar():
     ya = int(datetime.now().timestamp())
     bd.guardar("estado", {k: {"bien": ya, "error": None} for k in ("strava", "intervals", "hevy")})
     bd.guardar("cita", {"nombre": "Media maratón de primavera", "fecha": (hoy + timedelta(days=52)).isoformat(), "km": 21.1, "f": "correr"})
+    bd.guardar("plan", _plan(hoy))
     bd.guardar("equipo", {"g1": ["Azules de rodar", 741.3, True], "g2": ["Verdes de rodar", 512.6, False], "g3": ["Las rápidas", 236.1, False],
                           "g4": ["De monte", 388.4, False], "g5": ["De pádel", 0, False], "b1": ["Bici de carretera", 1413.2, False]})
     with bd.abrir() as c:

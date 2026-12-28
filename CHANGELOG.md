@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.7.18 (28/12/2026)
+
+- Página nueva, «Plan»: traes tus entrenos de las próximas semanas en un archivo y Folgo te dice qué toca hoy, tacha lo que vas haciendo y enseña las reglas a mano. Tu plan se queda en tu servidor.
+- Los entrenos de bici del plan se descargan en .zwo para el rodillo, y una ruta tuya con altitud también: abres la bici, eliges los minutos y las cuestas pasan a ser vatios.
+- Después de tu cita, Hoy te cuenta cómo fue: tiempo, ritmo y qué puesto ocupa entre tus carreras con dorsal. Desde ahí se apunta con un toque.
+- El día de la carrera ya no sigue diciendo «es hoy» cuando la has terminado, ni «ya has cumplido» por haber calentado antes.
+
 ## 1.7.17 (28/12/2026)
 
 - Récords tiene un apartado nuevo, «Con dorsal»: tus carreras y marchas juntas, con el tiempo de meta y una gráfica que las pasa todas a 5 km para ver si vas a más.

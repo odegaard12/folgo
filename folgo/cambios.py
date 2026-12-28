@@ -91,11 +91,48 @@ def _cita(x):
     return {"nombre": x["nombre"].strip(), "fecha": dia.isoformat(), "km": km, "f": x["f"]}
 
 
+def _texto(x, tope, vacio=False):
+    if not isinstance(x, str) or len(x) > tope or not (vacio or x.strip()):
+        raise ValueError
+    return x.strip()
+
+
+def _num(x, a, b):
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not a <= x <= b:
+        raise ValueError
+    return x
+
+
+def _plan(x):
+    """Un plan de entreno: nombre, bloques, sesiones con su día y reglas. Se copia campo a campo: lo que no se conoce no entra."""
+    try:
+        if len(x["s"]) > 500 or not x["s"] or len(x.get("b", [])) > 20 or len(x.get("r", [])) > 30:
+            raise ValueError
+        dia = lambda v: date.fromisoformat(v).isoformat()
+        sesiones = []
+        for s in x["s"]:
+            if s["f"] not in [*FAMILIA.values(), "otros"] or len(s.get("p", [])) > 300:
+                raise ValueError
+            n = {"d": dia(s["d"]), "f": s["f"], "n": _texto(s["n"], 80), "m": _num(s["m"], 1, 1440), "x": _texto(s.get("x", ""), 1500, True)}
+            if s.get("si"):
+                n["si"] = _texto(s["si"], 300)
+            if s.get("p"):
+                n["p"] = [[_num(t[0], 1, 36000), _num(t[1], 20, 250), _num(t[2], 20, 250), _num(t[3], 0, 200), _texto(t[4], 200, True)] for t in s["p"]]
+            sesiones.append(n)
+        return {"n": _texto(x["n"], 80), "s": sorted(sesiones, key=lambda s: s["d"]),
+                "b": sorted(({"d": dia(b["d"]), "n": _texto(b["n"], 80), "x": _texto(b.get("x", ""), 1500, True)} for b in x.get("b", [])), key=lambda b: b["d"]),
+                "r": [{"t": _texto(r["t"], 80), "x": _texto(r["x"], 1500)} for r in x.get("r", [])]}
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        raise Fallo(400, "Ese archivo no es un plan de Folgo") from None
+
+
 def ajustar(d):
     if "dorsales" in d:
         _dorsales(d["dorsales"])
     if "cita" in d:
         bd.guardar("cita", d["cita"] and _cita(d["cita"]))
+    if "plan" in d:
+        bd.guardar("plan", d["plan"] and _plan(d["plan"]))
     if "metas" in d:
         m = d["metas"]
         if not isinstance(m, dict) or not all(k in datos.METAS and isinstance(v, (int, float)) and 0 <= v <= 10000

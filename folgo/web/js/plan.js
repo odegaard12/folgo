@@ -1,0 +1,59 @@
+import { h, pon, $, $$, api, num, iso, HOY, NHOY, ds, lunes, fecha, corta, nf, hm, suma, FAM, SEM, baja, avisar, plural } from './util.js';
+import { D } from './paginas.js';
+import { zwo, rutaZwo } from './rodillo.js';
+
+/* Un plan son bloques (fases), sesiones con su día y unas reglas. Los tramos de bici van en % del FTP: [segundos, desde, hasta, cadencia, texto]. */
+const cum = () => { let q; return () => q ||= (D.plan ? cumplidas(D.plan.s) : new Map()) };
+let hechas = cum(), de;
+/* Qué actividad cumple cada sesión: primero la del mismo día; si no, otra de ese deporte en la misma semana que no cuente ya para otra. */
+function cumplidas(s) {
+  const r = new Map(), libres = new Set(D.acts.filter(a => a.t.slice(0, 10) >= s[0].d)), busca = (x, vale) => { for (const a of libres) if (a.f === x.f && a.m >= Math.min(2400, x.m * 30) && vale(num(a.t), num(x.d))) { r.set(x, a); libres.delete(a); return } };
+  s.forEach(x => busca(x, (a, b) => a === b)); s.forEach(x => r.has(x) || busca(x, (a, b) => lunes(a) === lunes(b))); return r;
+}
+const listo = () => { if (de !== D) { de = D; hechas = cum() } return hechas() };
+const deSemana = l => D.plan.s.filter(x => lunes(num(x.d)) === l);
+const bloqueDe = d => D.plan.b.findLast(b => b.d <= d);
+const limpio = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 60);
+
+const bajaZwo = (n, x, p) => baja(new Blob([zwo(n, x, p)], { type: 'application/xml' }), limpio(n) + '.zwo');
+
+export function bajaRuta(a, s, min) {
+  const p = rutaZwo(s, min); if (p.length < 2) return avisar('Esa ruta no tiene altitud para hacer un entreno.');
+  bajaZwo(`${a.n || 'Ruta'}${min ? ` ${min} min` : ''}`, `${nf(a.km, 1)} km y ${nf(a.d)} m de subida, pasados a rodillo.`, p); avisar('Descargada. En MyWhoosh se sube desde workout.mywhoosh.com.');
+}
+
+const perfil = p => { const T = suma(p, q => q[0]), M = Math.max(110, ...p.map(q => Math.max(q[1], q[2]))); let x = 0; return h`<svg class="perfil" viewBox="0 0 600 70" preserveAspectRatio="none" aria-hidden="true">${p.map(([s, a, b]) => { const w = s / T * 600, X = x; x += w; const m = Math.max(a, b); return h`<path d="M${X.toFixed(1)} 70V${(70 - a / M * 70).toFixed(1)}L${(X + Math.max(.5, w - 1)).toFixed(1)} ${(70 - b / M * 70).toFixed(1)}V70Z" opacity="${m > 100 ? 1 : m > 87 ? .85 : m > 75 ? .62 : .35}"/>` })}</svg>` };
+const estado = (x, hecho) => hecho ? hecho.t.slice(0, 10) === x.d ? h`<button class="enlace" data-abre="${hecho.id}">hecha</button>` : h`<button class="enlace" data-abre="${hecho.id}">hecha el ${SEM[ds(num(hecho.t))]}</button>` : x.d < HOY ? 'sin hacer' : x.d === HOY ? 'hoy' : '';
+const fila = (x, e) => h`<li class="${x.d === HOY ? 'hoy' : ''} ${e.has(x) ? 'ya' : ''}"><details><summary><span class="dia">${SEM[ds(num(x.d))]} ${+x.d.slice(8)}</span><span class="que"><i style="background:var(--${x.f})" title="${FAM[x.f]}"></i><span>${x.n}</span></span><span class="n">${hm(x.m * 60)}</span><span class="n gris est">${estado(x, e.get(x))}</span></summary><div class="dentro">${x.p?.length ? perfil(x.p) : ''}<p>${x.x}</p>${x.si ? h`<p class="cond"><b>Solo si</b> ${x.si}</p>` : ''}${x.p?.length ? h`<p><button class="boton" data-zwo="${D.plan.s.indexOf(x)}">Descargar para el rodillo (.zwo)</button></p>` : ''}</div></details></li>`;
+const resto = l => { const v = l.filter(x => !x.si); return `${hm(suma(v, x => x.m) * 60)}` };
+
+/* Lo de hoy, o lo siguiente, para la portada. */
+export function planHoy() {
+  if (!D.plan) return ''; const e = listo(), hoy = D.plan.s.filter(x => x.d === HOY && !e.has(x)), l = hoy.length ? hoy : D.plan.s.filter(x => x.d > HOY && !e.has(x)).slice(0, 1); if (!l.length) return '';
+  return h`<div class="cita toca"><div class="cab"><h2>${hoy.length ? 'Hoy te toca' : 'Lo siguiente'}</h2><a class="gris" href="#plan">Ver el plan</a></div>${l.map(x => h`<p class="gris"><b>${x.n}</b>, ${hm(x.m * 60)}${hoy.length ? '' : `, ${fecha(x.d)}`}.${x.si ? h` Solo si ${x.si}` : ''}</p>`)}</div>`;
+}
+
+export function plan(m, _, recarga) {
+  if (!D.plan) {
+    pon(m, h`<section><div class="cab"><h1>Plan</h1><p>Tus entrenos de las próximas semanas, con lo que toca cada día. Folgo mira lo que vas haciendo y lo tacha solo. Los de bici se descargan para el rodillo.</p></div><p>${carga()}</p><p class="nota">Es un archivo .json con las sesiones. El formato está en la guía «Traer un plan» del proyecto.</p></section>`);
+    return engancha(m, recarga);
+  }
+  const P = D.plan, e = listo(), L0 = lunes(NHOY), ini = lunes(num(P.s[0].d)), fin = lunes(num(P.s.at(-1).d)), pas = P.s.filter(x => x.d < HOY && !x.si), ok = pas.filter(x => e.has(x)).length;
+  const antes = L0 < ini, W = antes ? ini : Math.min(L0, fin), esta = deSemana(W), b = bloqueDe(iso(W + 6)), n = (fin - ini) / 7 + 1, k = (W - ini) / 7 + 1;
+  const semana = w => { const l = deSemana(w); return l.length ? h`<details class="sem"><summary><span>${corta(iso(w))} a ${corta(iso(w + 6))}</span><span class="gris">${plural(l.length, 'sesión', 'sesiones')}, ${resto(l)}</span></summary><ul class="ses">${l.map(x => fila(x, e))}</ul></details>` : '' };
+  const cae = w => P.b.findLastIndex(q => q.d <= iso(w + 6)), W_ = Array.from({ length: n }, (_, i) => ini + 7 * i);
+  pon(m, h`<section><div class="cab"><h1>${P.n}</h1><p>${antes ? `Empieza el ${fecha(P.s[0].d)}. Son ${n} semanas.` : `Semana ${k} de ${n}.`}${pas.length ? ` Llevas ${ok} de ${plural(pas.length, 'sesión', 'sesiones')}.` : ''}</p></div>
+<div class="cab"><h2>${antes ? 'La primera semana' : W === L0 ? 'Esta semana' : 'La última semana'}</h2><span class="gris">${b ? b.n + ', ' : ''}${resto(esta)}</span></div><ul class="ses">${esta.map(x => fila(x, e))}</ul></section>
+${P.r.length ? h`<section><div class="cab"><h2>Reglas</h2></div><dl class="reglas">${P.r.map(q => h`<div><dt>${q.t}</dt><dd>${q.x}</dd></div>`)}</dl></section>` : ''}
+<section><div class="cab"><h2>Todo el plan</h2></div>${P.b.map((q, i) => h`<div class="fase"><h3>${q.n}</h3><p class="nota">${q.x}</p>${W_.filter(w => cae(w) === i).map(semana)}</div>`)}</section>
+<section><div class="cab"><h2>El archivo</h2><p>Para cambiar el plan, trae otro: sustituye a este entero. Lo que ya has hecho no se toca.</p></div><p class="acciones">${carga()}<button class="boton" data-saca>Descargar este plan</button><button class="boton rojo" data-quita>Quitar el plan</button></p></section>`);
+  engancha(m, recarga);
+}
+const carga = () => h`<label class="suelta"><input type="file" accept=".json,application/json"><span class="boton lleno">Traer un plan</span></label>`;
+function engancha(m, recarga) {
+  const manda = async (x, dice) => { try { await api('/api/ajustes', { plan: x }); avisar(dice); await recarga() } catch (e) { avisar(e.message) } };
+  $('input[type=file]', m).onchange = async e => { const f = e.target.files[0]; if (!f) return; let x; try { x = JSON.parse(await f.text()) } catch { return avisar('Ese archivo no es un plan de Folgo.') } await manda(x, 'Plan guardado.') };
+  $$('[data-zwo]', m).forEach(b => b.onclick = () => { const x = D.plan.s[b.dataset.zwo]; bajaZwo(`${x.d} ${x.n}`, x.x, x.p); avisar('Descargado. En MyWhoosh se sube desde workout.mywhoosh.com.') });
+  const s = $('[data-saca]', m), q = $('[data-quita]', m); if (s) s.onclick = () => baja(new Blob([JSON.stringify(D.plan)], { type: 'application/json' }), limpio(D.plan.n) + '.json');
+  if (q) q.onclick = () => { if (q.dataset.seguro) return manda(null, 'Plan quitado.'); q.dataset.seguro = 1; q.textContent = 'Púlsalo otra vez para quitarlo' };
+}

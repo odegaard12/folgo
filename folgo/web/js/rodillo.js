@@ -1,0 +1,22 @@
+import { h, suma } from './util.js';
+
+/* Entreno para el rodillo en .zwo, que leen MyWhoosh, Zwift y casi todos. */
+export function zwo(n, x, p) {
+  const t = v => (v / 100).toFixed(3), u = p.length - 1;
+  const l = p.map(([s, a, b, c, q], i) => { const e = [c ? h` Cadence="${c}"` : '', q ? h`<textevent timeoffset="0" message="${q}"/>` : '']; return a === b ? h`<SteadyState Duration="${s}" Power="${t(a)}"${e[0]}>${e[1]}</SteadyState>` : !i ? h`<Warmup Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Warmup>` : i === u ? h`<Cooldown Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Cooldown>` : h`<Ramp Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Ramp>` });
+  return String(h`<?xml version="1.0" encoding="UTF-8"?>\n<workout_file><author>Folgo</author><name>${n}</name><description>${x}</description><sportType>bike</sportType><tags/><workout>${l}</workout></workout_file>`);
+}
+
+/* Una ruta tuya hecha entreno: cuesta arriba aprietas, cuesta abajo sueltas. El tiempo es el que tardaste, sin paradas, encogido a los minutos pedidos.
+   ponytail: la fuerza sale solo de la pendiente (60 % en llano, +7 por punto), sin viento ni peso. */
+export function rutaZwo(s, min) {
+  const t = [], paso = 100; let i = 0;
+  for (let m = paso; m <= s.distance.at(-1); m += paso) {
+    const j = i; let mueve = 0; while (i < s.distance.length - 1 && s.distance[i] < m) { i++; const dt = s.time[i] - s.time[i - 1], dx = s.distance[i] - s.distance[i - 1]; mueve += Math.min(dt, dx / 1.2) }
+    if (i > j && s.altitude[i] != null && s.altitude[j] != null) t.push([mueve, (s.altitude[i] - s.altitude[j]) / Math.max(50, s.distance[i] - s.distance[j]) * 100]);
+  }
+  const pend = t.map((_, k) => { const v = t.slice(Math.max(0, k - 2), k + 3); return suma(v, q => q[1]) / v.length }), total = suma(t, q => q[0]), k = min ? Math.min(1, min * 60 / total) : 1, sale = [];
+  let seg = 0, peso = 0; const cierra = () => { if (seg < 1) return; const w = Math.round(peso / seg), u = sale.at(-1), d = Math.round(seg); if (u && Math.abs(u[1] - w) < 5) { u[1] = u[2] = Math.round((u[1] * u[0] + w * d) / (u[0] + d)); u[0] += d } else sale.push([d, w, w, 0, '']); seg = peso = 0 };
+  t.forEach(([dt], n) => { const w = Math.min(100, Math.max(45, 60 + 7 * pend[n])); seg += dt * k; peso += dt * k * w; if (seg >= 60) cierra() }); cierra();
+  return sale;
+}

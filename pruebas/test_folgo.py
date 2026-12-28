@@ -40,6 +40,32 @@ class Cita(unittest.TestCase):
                 cambios.ajustar({"cita": mal})
 
 
+class Plan(unittest.TestCase):
+    SES = {"d": "2027-01-12", "f": "bici", "n": "Umbral", "m": 60, "x": "", "p": [[600, 50, 70, 85, "Calienta"]]}
+
+    def poner(self, **k):
+        cambios.ajustar({"plan": {"n": "Mi plan", "s": [self.SES], **k}})
+
+    def test_se_guarda_en_orden_y_se_quita(self):
+        self.poner(s=[self.SES, {**self.SES, "d": "2027-01-05", "sobra": 1}], sobra=1)
+        p = datos.todo()["plan"]
+        self.assertEqual([s["d"] for s in p["s"]], ["2027-01-05", "2027-01-12"])
+        self.assertNotIn("sobra", json.dumps(p))
+        cambios.ajustar({"plan": None})
+        self.assertIsNone(datos.todo()["plan"])
+
+    def test_no_entra_nada_raro(self):
+        for mal in ({"d": "ayer"}, {"f": "<b>"}, {"n": ""}, {"m": 0}, {"m": True}, {"m": float("nan")}, {"x": 3}, {"si": 3}, {"p": [[1, 2]]}, {"p": [[60, 50, 900, 0, ""]]}, {"p": 7}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                self.poner(s=[{**self.SES, **mal}])
+        for mal in ({"s": []}, {"s": 5}, {"s": [self.SES] * 501}, {"b": [{"d": "x", "n": "a"}]}, {"r": [1]}, {"n": None}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                self.poner(**mal)
+        for mal in ("hola", [1], 5):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"plan": mal})
+
+
 class Unir(unittest.TestCase):
     def n(self, *filas):
         return len(unir.agrupar(filas))
