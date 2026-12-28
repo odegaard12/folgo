@@ -4,7 +4,9 @@ import re
 from datetime import date, timedelta
 
 from . import bd, datos, unir
+from . import rodillo as envio
 from .deportes import FAMILIA
+from .fuentes import Limite, SinPermiso, intervals
 
 
 class Fallo(Exception):
@@ -162,6 +164,20 @@ def _molestia(x):
     except (KeyError, TypeError, ValueError):
         raise Fallo(400, "Revisa el nombre, el día y el número") from None
     bd.guardar("molestia", m)
+
+
+def rodillo(d):
+    """Pone los entrenos de bici del plan en el calendario de intervals.icu, o los quita."""
+    if not intervals.activa():
+        raise Fallo(400, "Conecta antes intervals.icu, en Datos.")
+    try:
+        return envio.enviar(d.get("quitar") is True)
+    except SinPermiso:
+        raise Fallo(400, "intervals.icu no acepta la clave. Vuelve a ponerla en Datos.") from None
+    except Limite:
+        raise Fallo(400, "intervals.icu pide esperar un poco. Prueba en unos minutos.") from None
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError):
+        raise Fallo(502, "intervals.icu no ha contestado bien. Prueba en un rato.") from None
 
 
 def ajustar(d):

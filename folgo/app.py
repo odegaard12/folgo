@@ -376,6 +376,7 @@ def crear():
         R("/api/datos", todo), R("/api/rutas", rutas), R("/api/repetidas", repetidas), R("/api/actividad/{id}", detalle), R("/api/ocultas", ocultas),
         R("/api/mis-datos", mis_datos), R("/api/borrar", borrar, "POST"),
         R("/api/correccion", lambda r, d: cambios.corregir(d), "POST"), R("/api/ajustes", lambda r, d: cambios.ajustar(d), "POST"),
+        R("/api/rodillo", lambda r, d: cambios.rodillo(d), "POST"),
         R("/api/importar", importar_estado), R("/api/importar/nueva", importar_nueva, "POST"),
         Route("/api/importar/trozo", importar_trozo, methods=["POST"]), R("/api/importar/empezar", importar_empezar, "POST"),
         R("/api/importar/cancelar", importar_cancelar, "POST"),

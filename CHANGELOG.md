@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.7.20 (28/12/2026)
+
+- Tus entrenos de bici llegan solos al rodillo: Folgo los pone en el calendario de intervals.icu y de ahí los lee MyWhoosh. Si mueves o saltas una sesión, también cambia allí. Solo toca lo que ha puesto él, y se quita con un botón.
+- Las barras de la semana en Hoy enseñan, en discontinua, lo que te queda del plan.
+- Cada actividad dice qué sesión del plan cumple.
+- El plan se descarga para el calendario del teléfono, y en el móvil tiene su enlace arriba.
+- La página Plan enseña la semana que viene y, en cada semana, una tira con cuánto hay de cada deporte. Las horas de la semana ya cuentan también las sesiones con condición.
+- Al enviar al rodillo se ve el FTP que hay en intervals.icu, que es de donde salen los vatios.
+
 ## 1.7.19 (28/12/2026)
 
 - En Plan, cada sesión se puede pasar a otro día, dar por hecha o saltar. Lo que saltas deja de contar en la semana.

@@ -12,7 +12,7 @@ async function pinta(queda) {
   const [p0, id] = location.hash.slice(1).split('/'), p = PAG[p0] ? p0 : 'hoy';
   if (p === 'datos' && !P.D.porId.has(id)) parte = id;      // con una ficha abierta, el apartado es el que había debajo
   debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', estrena); if (estrena) setTimeout(() => m.classList.remove('nueva'), 1300); estrena = false; viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
-  $$('#nav a, #irdatos').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
+  $('#irplan').hidden = !P.D.plan; $$('#nav a, #irdatos, #irplan').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
   if (!P.D.acts.length && p !== 'datos' && p !== 'plan' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
   setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);

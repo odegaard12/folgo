@@ -3,7 +3,7 @@ import { graf, bloque } from './graficas.js';
 import { Mapa, decodificar, aMundo, saltos, huecos } from './mapa.js';
 import { D, medida, sesiones, equipo, conDorsal } from './paginas.js';
 import { comparteLienzo } from './anio.js';
-import { bajaRuta } from './plan.js';
+import { bajaRuta, delPlan } from './plan.js';
 
 const FU = { strava: 'Strava', intervals: 'intervals.icu', archivo: 'Histórico' };
 let alCambiar = () => { }; export const cambios = f => { alCambiar = f };
@@ -23,9 +23,9 @@ export async function abrir(id) {
   const i = D.acts.indexOf(a), pre = D.acts[i - 1], sig = D.acts[i + 1];
   const cif = [['Tiempo', hm(a.m)], a.b - a.m > 30 && ['Tiempo de meta', reloj(a.b)], a.km && ['Distancia', nf(a.km, 2) + ' km'], ritmo(a) && [a.f === 'bici' ? 'Velocidad' : 'Ritmo', ritmo(a)], a.d && ['Desnivel', nf(a.d) + ' m'], a.p && ['Pulso medio', a.p + ' ppm'], a.x && ['Pulso máximo', a.x + ' ppm'], a.c && ['Calorías', nf(a.c)], a.l && ['Carga', nf(a.l)]].filter(Boolean);
   const par = D.acts.filter(b => b.s === a.s && b.t < a.t).slice(-10), mm = f => par.length > 3 ? suma(par, f) / par.length : 0, comp = [['tiempo', a.m, mm(b => b.m)], ['carga', a.l, mm(b => b.l)]].filter(q => q[2] && Math.abs(q[1] / q[2] - 1) > .08).map(([n, v, w]) => { const q = nf(Math.abs(v / w - 1) * 100); if (v >= 2 * w) return `${n === 'tiempo' ? 'Dura' : 'La carga es'} ${nf(v / w, 1)} veces`; return n === 'tiempo' ? `Un ${q}\u00a0% más ${v > w ? 'larga' : 'corta'} que` : `Con un ${q}\u00a0% ${v > w ? 'más' : 'menos'} de carga que` }).slice(0, 1), alto = especial(a);
-  const foco = $$('[data-ir]', fic).indexOf(document.activeElement);
+  const dp = delPlan(a), foco = $$('[data-ir]', fic).indexOf(document.activeElement);
   pon(fic, h`<div class="fcab"><div><button class="plano" data-ir="${pre?.id}" ${pre ? '' : h`disabled`} aria-label="Actividad anterior">&lsaquo;<span> Anterior</span></button><button class="plano" data-ir="${sig?.id}" ${sig ? '' : h`disabled`} aria-label="Actividad siguiente"><span>Siguiente </span>&rsaquo;</button></div><div><button class="plano" data-comparte>Compartir</button><button class="plano" data-cierra>Cerrar</button></div></div>
-<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}${equipo(a.g) ? ` · ${equipo(a.g)}` : ''}${a.b != null ? ' · con dorsal' : ''}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${alto.length ? h`<p class="alto">${alto.join('. ')}.</p>` : ''}${comp.length ? h`<p class="nota" style="margin-top:${alto.length ? 4 : 18}px">${comp[0]} la media de tus ${par.length} anteriores del mismo deporte.</p>` : ''}<div id="como"></div><div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
+<div class="fcu"><p class="gris">${dep(a.s)} · ${fecha(a.t)}, ${a.t.slice(11)}${equipo(a.g) ? ` · ${equipo(a.g)}` : ''}${a.b != null ? ' · con dorsal' : ''}</p><h2>${a.n || dep(a.s)}</h2><dl class="cifras">${cif.map(c => h`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`)}</dl>${alto.length ? h`<p class="alto">${alto.join('. ')}.</p>` : ''}${comp.length ? h`<p class="nota" style="margin-top:${alto.length ? 4 : 18}px">${comp[0]} la media de tus ${par.length} anteriores del mismo deporte.</p>` : ''}${dp ? h`<p class="nota" style="margin-top:${alto.length || comp.length ? 4 : 18}px">Del plan: ${dp.n}, ${hm(dp.m * 60)} previstos.</p>` : ''}<div id="como"></div><div class="compartir" hidden></div><div id="det"><p class="cargando">Cargando el detalle</p></div></div>`);
   como(a); fic.scrollTop = 0; $$('[data-ir]', fic)[foco]?.focus();
   fic.onclick = e => { const b = e.target.closest('[data-ir]'); if (b) return abrir(b.dataset.ir); if (e.target.closest('[data-cierra]')) fic.close(); if (e.target.closest('[data-comparte]')) comparte(a) };
   let d; try { d = await api('/api/actividad/' + encodeURIComponent(id)) } catch (e) { return pon('#det', h`<p class="cargando">${e.message}</p>`) }

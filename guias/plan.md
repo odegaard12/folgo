@@ -31,7 +31,13 @@ Hasta 500 sesiones y 64 KB. Folgo da una sesión por hecha si ese día hay un en
 
 Desde la propia página puedes pasar una sesión a otro día, marcarla como hecha si no la grabaste, o saltarla.
 
-## Al rodillo
+## Al rodillo, solo
+
+Con intervals.icu conectado en Datos, abre Plan y pulsa «Enviar a intervals.icu». Folgo pone en su calendario las sesiones de bici con tramos que faltan. MyWhoosh las lee de ahí si lo conectas una vez en su apartado Connections, y enseña las de los próximos 7 días. Pon tu FTP también en MyWhoosh.
+
+Las rampas van en escalones y los tramos sin texto, porque MyWhoosh no las lee bien de otra forma. Si mueves o saltas una sesión en Folgo, también cambia allí. Folgo solo toca los entrenos que ha puesto él.
+
+## Al rodillo, a mano
 
 Cada sesión de bici con tramos se descarga en `.zwo`, el formato de entrenos de Zwift, que también leen MyWhoosh y otros programas. Los vatios salen de tu FTP en ese programa, así que ponlo al día allí.
 

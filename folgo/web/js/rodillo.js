@@ -1,10 +1,17 @@
-import { h, suma } from './util.js';
+import { h, hm, iso, num, suma } from './util.js';
 
 /* Entreno para el rodillo en .zwo, que leen MyWhoosh, Zwift y casi todos. */
 export function zwo(n, x, p) {
   const t = v => (v / 100).toFixed(3), u = p.length - 1;
   const l = p.map(([s, a, b, c, q], i) => { const e = [c ? h` Cadence="${c}"` : '', q ? h`<textevent timeoffset="0" message="${q}"/>` : '']; return a === b ? h`<SteadyState Duration="${s}" Power="${t(a)}"${e[0]}>${e[1]}</SteadyState>` : !i ? h`<Warmup Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Warmup>` : i === u ? h`<Cooldown Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Cooldown>` : h`<Ramp Duration="${s}" PowerLow="${t(a)}" PowerHigh="${t(b)}"${e[0]}>${e[1]}</Ramp>` });
   return String(h`<?xml version="1.0" encoding="UTF-8"?>\n<workout_file><author>Folgo</author><name>${n}</name><description>${x}</description><sportType>bike</sportType><tags/><workout>${l}</workout></workout_file>`);
+}
+
+/* El plan para el calendario del teléfono o del ordenador: un aviso de día entero por sesión. */
+export function ics(nombre, s) {
+  const t = v => v.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n'), dia = d => d.replace(/-/g, ''), l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Folgo//Plan//ES', 'X-WR-CALNAME:' + t(nombre)], sello = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  s.forEach((x, i) => l.push('BEGIN:VEVENT', `UID:folgo-${dia(x.d)}-${i}@folgo`, 'DTSTAMP:' + sello, 'DTSTART;VALUE=DATE:' + dia(x.d), 'DTEND;VALUE=DATE:' + dia(iso(num(x.d) + 1)), 'SUMMARY:' + t(`${x.n} (${hm(x.m * 60)})`), 'DESCRIPTION:' + t((x.si ? `Solo si ${x.si}.\n` : '') + x.x), 'TRANSP:TRANSPARENT', 'END:VEVENT'));
+  return [...l, 'END:VCALENDAR'].map(q => q.replace(/(.{36})(?=.)/gu, '$1\r\n ')).join('\r\n') + '\r\n';      // ninguna línea pasa de 75 bytes
 }
 
 /* Una ruta tuya hecha entreno: cuesta arriba aprietas, cuesta abajo sueltas. El tiempo es el que tardaste, sin paradas, encogido a los minutos pedidos.

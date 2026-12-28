@@ -1,6 +1,7 @@
 import json
 import time
 import unittest
+from datetime import date, timedelta
 from unittest import mock
 
 from starlette.testclient import TestClient
@@ -102,6 +103,73 @@ class Molestia(unittest.TestCase):
                 cambios.ajustar({"molestia": mal})
         cambios.ajustar({"molestia": {"dia": "2026-05-01", "v": None}})
         self.assertEqual(datos.todo()["molestia"]["d"], {})
+
+
+class Rodillo(unittest.TestCase):
+    """El calendario de intervals.icu, de mentira."""
+    def setUp(self):
+        self.alli, self.pedido = {77: {"name": "De otro sitio"}}, []
+        self.dia = (date.today() + timedelta(days=9)).isoformat()
+        for q in (mock.patch.object(config, "INTERVALS_CLAVE", "x"), mock.patch.object(intervals, "pedir", self.pedir)):
+            q.start()
+            self.addCleanup(q.stop)
+        self.addCleanup(cambios.ajustar, {"plan": None})
+        self.addCleanup(bd.guardar, "rodillo", None)
+        bici = {"f": "bici", "m": 60, "p": [[600, 50, 70, 85, "Bloque 1 de 4"], [90, 95, 95, 0, ""]]}
+        cambios.ajustar({"plan": {"n": "P", "s": [{**bici, "d": self.dia, "n": "Uno"}, {**bici, "d": self.dia, "n": "Dos"},
+                                                  {**bici, "d": "2026-01-05", "n": "Pasada"}, {"d": self.dia, "f": "correr", "n": "Correr", "m": 30}]}})
+
+    def pedir(self, url, p, cab, manda=None):
+        if not manda:
+            return {"sportSettings": [{"types": ["Run"], "ftp": 9}, {"types": ["Ride"], "ftp": 210}]}, None
+        self.pedido.append(manda[0])
+        if url.endswith("/bulk"):
+            r = [{**e, "id": 100 + len(self.alli) + i} for i, e in enumerate(manda[1])]
+            self.alli.update({e["id"]: e for e in r})
+            return r, None
+        for e in manda[1]:
+            self.alli.pop(e["id"], None)
+        return None, None
+
+    def nombres(self):
+        return sorted(e["name"] for e in self.alli.values())
+
+    def test_solo_la_bici_que_falta_y_en_escalones(self):
+        self.assertEqual(cambios.rodillo({}), {"nuevas": 2, "quitadas": 0})
+        self.assertEqual(self.nombres(), ["De otro sitio", "Dos", "Uno"])
+        filas = next(e for e in self.alli.values() if e["name"] == "Uno")["description"].split("\n")
+        self.assertEqual((len(filas), filas[0], filas[-1]), (7, "- 1m40s 52% 85rpm", "- 1m30s 95%"))
+        self.assertEqual({k: datos.todo()["rodillo"][k] for k in ("cambios", "ftp")}, {"cambios": 0, "ftp": 210})
+        self.assertEqual(cambios.rodillo({}), {"nuevas": 0, "quitadas": 0}, "enviar dos veces no duplica")
+
+    def test_mover_saltar_y_quitar(self):
+        cambios.rodillo({})
+        i = next(k for k, s in enumerate(datos.todo()["plan"]["s"]) if s["n"] == "Uno")
+        cambios.ajustar({"sesion": {"i": i, "d": self.dia, "n": "Uno", "e": "no"}})
+        self.assertEqual(datos.todo()["rodillo"]["cambios"], 1)
+        self.assertEqual(cambios.rodillo({}), {"nuevas": 0, "quitadas": 1})
+        self.assertEqual(self.nombres(), ["De otro sitio", "Dos"])
+        cambios.rodillo({"quitar": True})
+        self.assertEqual(self.nombres(), ["De otro sitio"], "lo que no es de Folgo no se toca")
+        self.assertIsNone(datos.todo()["rodillo"])
+
+    def test_si_falla_al_quitar_se_termina_despues(self):
+        cambios.rodillo({})
+        s = datos.todo()["plan"]["s"]
+        i = next(k for k, x in enumerate(s) if x["n"] == "Uno")
+        otro = (date.today() + timedelta(days=11)).isoformat()
+        cambios.ajustar({"sesion": {"i": i, "d": self.dia, "n": "Uno", "a": otro}})
+        with mock.patch.object(intervals, "borrar", side_effect=RuntimeError), self.assertRaises(cambios.Fallo):
+            cambios.rodillo({})
+        self.assertEqual(self.nombres().count("Uno"), 2)
+        self.assertEqual(cambios.rodillo({}), {"nuevas": 0, "quitadas": 1})
+        self.assertEqual([e["start_date_local"][:10] for e in self.alli.values() if e["name"] == "Uno"], [otro])
+
+    def test_sin_clave_o_rechazada(self):
+        with mock.patch.object(intervals, "pedir", side_effect=SinPermiso), self.assertRaises(cambios.Fallo):
+            cambios.rodillo({})
+        with mock.patch.object(config, "INTERVALS_CLAVE", ""), self.assertRaises(cambios.Fallo):
+            cambios.rodillo({})
 
 
 class Unir(unittest.TestCase):

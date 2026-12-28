@@ -14,14 +14,30 @@ def activa():
     return bool(config.INTERVALS_CLAVE)
 
 
-def _get(ruta, clave=None, **p):
+def _get(ruta, clave=None, manda=None, **p):
     cab = {"Authorization": "Basic " + base64.b64encode(f"API_KEY:{clave or config.INTERVALS_CLAVE}".encode()).decode()}
-    return pedir(API + ruta, p, cab)[0]
+    return pedir(API + ruta, p, cab, **({"manda": manda} if manda else {}))[0]
 
 
 def probar(clave):
     """Falla si la clave no vale."""
     _get(f"/athlete/{config.INTERVALS_ATLETA}", clave)
+
+
+def ftp():
+    """El de bici que tiene allí: de él salen los vatios de cada entreno."""
+    ajustes = (_get(f"/athlete/{config.INTERVALS_ATLETA}") or {}).get("sportSettings") or []
+    return next((s.get("indoor_ftp") or s.get("ftp") for s in ajustes if "Ride" in (s.get("types") or ())), None)
+
+
+def crear(entrenos):
+    """Los pone en el calendario y devuelve lo creado, en el mismo orden."""
+    return _get(f"/athlete/{config.INTERVALS_ATLETA}/events/bulk", manda=("POST", entrenos), upsertOnUid="false", updatePlanApplied="false")
+
+
+def borrar(ids):
+    """Los que ya no existan se pasan por alto."""
+    _get(f"/athlete/{config.INTERVALS_ATLETA}/events/bulk-delete", manda=("PUT", [{"id": i} for i in ids]))
 
 
 def fila(a):

@@ -24,12 +24,16 @@ class _SinRedireccion(urllib.request.HTTPRedirectHandler):
 _abridor = urllib.request.build_opener(_SinRedireccion)
 
 
-def pedir(url, parametros=None, cabeceras=None, datos=None):
+def pedir(url, parametros=None, cabeceras=None, datos=None, manda=None):
+    """«datos» va como formulario. «manda» es (método, objeto) y va en JSON."""
     if parametros:
         url += "?" + urllib.parse.urlencode(parametros)
     cuerpo = urllib.parse.urlencode(datos).encode() if datos is not None else None
+    tipo = {}
+    if manda:
+        cuerpo, tipo = json.dumps(manda[1]).encode(), {"Content-Type": "application/json"}
     r = urllib.request.Request(url, cuerpo, {"User-Agent": f"folgo/{__version__}", "Accept": "application/json",
-                                             **(cabeceras or {})})
+                                             **tipo, **(cabeceras or {})}, method=manda[0] if manda else None)
     try:
         with _abridor.open(r, timeout=45) as h:
             t = h.read()

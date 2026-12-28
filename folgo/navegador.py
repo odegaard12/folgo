@@ -43,16 +43,16 @@ FUERA = {"app.py", "__main__.py", "demo.py", "navegador.py"}      # no hacen fal
 
 
 # --- en la pestaña ----------------------------------------------------------------
-def _pedir(url, parametros=None, cabeceras=None, datos=None):
+def _pedir(url, parametros=None, cabeceras=None, datos=None, manda=None):
     from js import XMLHttpRequest
 
     from .fuentes import Limite, SinPermiso
     x = XMLHttpRequest.new()
-    x.open("GET", url + ("?" + urlencode(parametros) if parametros else ""), False)
-    for k, v in {"Accept": "application/json", **(cabeceras or {})}.items():
+    x.open(manda[0] if manda else "GET", url + ("?" + urlencode(parametros) if parametros else ""), False)
+    for k, v in {"Accept": "application/json", **({"Content-Type": "application/json"} if manda else {}), **(cabeceras or {})}.items():
         x.setRequestHeader(k, v)
     try:
-        x.send()
+        x.send(json.dumps(manda[1])) if manda else x.send()
     except Exception:
         raise OSError("sin conexión") from None
     if x.status in (401, 403):
@@ -129,6 +129,7 @@ def _rutas():
         "GET /api/importar": lambda d: {"fase": "nada", "ultima": bd.leer("importacion")},
         "POST /api/correccion": cambios.corregir,
         "POST /api/ajustes": cambios.ajustar,
+        "POST /api/rodillo": cambios.rodillo,
         "POST /api/conectar": _conectar,
         "POST /api/sincronizar": lambda d: sincro.ciclo(),
         "POST /api/borrar": lambda d: {"bien": True, "aviso": privacidad.borrar(d.get("que"))},
