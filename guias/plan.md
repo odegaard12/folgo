@@ -33,7 +33,7 @@ Desde la propia página puedes pasar una sesión a otro día, marcarla como hech
 
 ## Al rodillo, solo
 
-Con intervals.icu conectado en Datos, abre Plan y pulsa «Enviar a intervals.icu». Folgo pone en su calendario las sesiones de bici con tramos que faltan. MyWhoosh las lee de ahí si lo conectas una vez en su apartado Connections, y enseña las de los próximos 7 días. Pon tu FTP también en MyWhoosh.
+Con intervals.icu conectado en Datos, abre Plan y pulsa «Enviar a intervals.icu». Folgo pone en su calendario las sesiones de bici con tramos que faltan. MyWhoosh las lee de ahí si lo conectas una vez en su apartado Connections, y enseña las de los próximos 7 días. Guarda ahí mismo tu FTP: cambia también en intervals.icu y cada entreno te dice sus vatios. En MyWhoosh ponlo tú, porque usa el suyo.
 
 Las rampas van en escalones y los tramos sin texto, porque MyWhoosh no las lee bien de otra forma. Si mueves o saltas una sesión en Folgo, también cambia allí. Folgo solo toca los entrenos que ha puesto él.
 

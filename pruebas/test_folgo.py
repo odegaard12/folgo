@@ -115,14 +115,20 @@ class Rodillo(unittest.TestCase):
             self.addCleanup(q.stop)
         self.addCleanup(cambios.ajustar, {"plan": None})
         self.addCleanup(bd.guardar, "rodillo", None)
+        self.addCleanup(bd.guardar, "ftp", None)
+        bd.guardar("ftp", None)
+        self.ftp = {"types": ["Ride"], "ftp": 210}
         bici = {"f": "bici", "m": 60, "p": [[600, 50, 70, 85, "Bloque 1 de 4"], [90, 95, 95, 0, ""]]}
         cambios.ajustar({"plan": {"n": "P", "s": [{**bici, "d": self.dia, "n": "Uno"}, {**bici, "d": self.dia, "n": "Dos"},
                                                   {**bici, "d": "2026-01-05", "n": "Pasada"}, {"d": self.dia, "f": "correr", "n": "Correr", "m": 30}]}})
 
     def pedir(self, url, p, cab, manda=None):
         if not manda:
-            return {"sportSettings": [{"types": ["Run"], "ftp": 9}, {"types": ["Ride"], "ftp": 210}]}, None
+            return {"sportSettings": [{"types": ["Run"], "ftp": 9}, self.ftp]}, None
         self.pedido.append(manda[0])
+        if url.endswith("/sport-settings/Ride"):
+            self.ftp.update(manda[1])
+            return None, None
         if url.endswith("/bulk"):
             r = [{**e, "id": 100 + len(self.alli) + i} for i, e in enumerate(manda[1])]
             self.alli.update({e["id"]: e for e in r})
@@ -164,6 +170,23 @@ class Rodillo(unittest.TestCase):
         self.assertEqual(self.nombres().count("Uno"), 2)
         self.assertEqual(cambios.rodillo({}), {"nuevas": 0, "quitadas": 1})
         self.assertEqual([e["start_date_local"][:10] for e in self.alli.values() if e["name"] == "Uno"], [otro])
+
+    def test_el_ftp_va_a_los_dos_sitios(self):
+        cambios.rodillo({})
+        self.assertEqual(datos.todo()["ftp"], 210, "si no hay uno, se queda el de allí")
+        cambios.ajustar({"ftp": 180})
+        self.assertEqual((datos.todo()["ftp"], self.ftp["ftp"]), (180, 210), "guardar solo aquí no toca lo de allí")
+        cambios.rodillo({"ftp": 185})
+        self.assertEqual((datos.todo()["ftp"], datos.todo()["rodillo"]["ftp"], self.ftp["ftp"]), (185, 185, 185))
+        self.ftp["indoor_ftp"] = 170
+        cambios.rodillo({"ftp": 175})
+        self.assertEqual((self.ftp["ftp"], self.ftp["indoor_ftp"]), (185, 175))
+        for malo in (None, 20, 900, "200", 200.5, True):
+            with self.subTest(malo), self.assertRaises(cambios.Fallo):
+                cambios.rodillo({"ftp": malo})
+        with mock.patch.object(intervals, "pedir", side_effect=RuntimeError), self.assertRaises(cambios.Fallo):
+            cambios.rodillo({"ftp": 190})
+        self.assertEqual(datos.todo()["ftp"], 175, "si allí falla, no se queda a medias")
 
     def test_sin_clave_o_rechazada(self):
         with mock.patch.object(intervals, "pedir", side_effect=SinPermiso), self.assertRaises(cambios.Fallo):

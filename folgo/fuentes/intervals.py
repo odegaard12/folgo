@@ -24,10 +24,20 @@ def probar(clave):
     _get(f"/athlete/{config.INTERVALS_ATLETA}", clave)
 
 
+def _bici():
+    ajustes = (_get(f"/athlete/{config.INTERVALS_ATLETA}") or {}).get("sportSettings") or []
+    return next((s for s in ajustes if "Ride" in (s.get("types") or ())), {})
+
+
 def ftp():
     """El de bici que tiene allí: de él salen los vatios de cada entreno."""
-    ajustes = (_get(f"/athlete/{config.INTERVALS_ATLETA}") or {}).get("sportSettings") or []
-    return next((s.get("indoor_ftp") or s.get("ftp") for s in ajustes if "Ride" in (s.get("types") or ())), None)
+    s = _bici()
+    return s.get("indoor_ftp") or s.get("ftp")
+
+
+def poner_ftp(w):
+    """Solo ese número, y en la casilla que manda allí: la de interior si la usa."""
+    _get(f"/athlete/{config.INTERVALS_ATLETA}/sport-settings/Ride", manda=("PUT", {"indoor_ftp" if _bici().get("indoor_ftp") else "ftp": w}), recalcHrZones="false")
 
 
 def crear(entrenos):

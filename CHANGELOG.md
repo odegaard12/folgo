@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.21 (28/12/2026)
+
+- Guarda tu FTP en Plan y cada entreno de bici te dice sus vatios. Con intervals.icu conectado cambia también allí, y si no coinciden te avisa.
+- Si hoy apuntas un 4 o más en tu molestia y te toca entrenar, Hoy te recuerda que mires tus reglas.
+- Cada semana del plan dice cuántas sesiones hiciste y cuántas horas, frente a lo previsto.
+
 ## 1.7.20 (28/12/2026)
 
 - Tus entrenos de bici llegan solos al rodillo: Folgo los pone en el calendario de intervals.icu y de ahí los lee MyWhoosh. Si mueves o saltas una sesión, también cambia allí. Solo toca lo que ha puesto él, y se quita con un botón.

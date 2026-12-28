@@ -53,6 +53,8 @@ def enviar(quitar=False):
     g = bd.leer("rodillo") or {"e": []}
     nuevas, sobran = _falta(None if quitar else bd.leer("plan"), g["e"])
     quedan, ftp = [e for e in g["e"] if e["d"] >= _hoy()], None if quitar else intervals.ftp()
+    if ftp and not bd.leer("ftp"):
+        bd.guardar("ftp", ftp)
     if nuevas:
         r = intervals.crear([{"category": "WORKOUT", "type": "Ride", "indoor": True, "start_date_local": e["d"] + "T00:00:00",
                               "name": e["n"], "description": e["p"]} for e in nuevas])

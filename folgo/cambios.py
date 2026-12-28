@@ -166,12 +166,28 @@ def _molestia(x):
     bd.guardar("molestia", m)
 
 
+def _ftp(w):
+    if w is not None and (type(w) is not int or not 50 <= w <= 600):
+        raise Fallo(400, "El FTP va en vatios, de 50 a 600")
+    return w
+
+
+def _ftp_en_los_dos(w):
+    intervals.poner_ftp(w)
+    bd.guardar("ftp", w)
+    if g := bd.leer("rodillo"):
+        bd.guardar("rodillo", {**g, "ftp": w})
+    return {"ftp": w}
+
+
 def rodillo(d):
-    """Pone los entrenos de bici del plan en el calendario de intervals.icu, o los quita."""
+    """Pone los entrenos de bici del plan en el calendario de intervals.icu, o los quita. Con «ftp», cambia el de allí."""
+    if "ftp" in d and _ftp(d["ftp"]) is None:
+        raise Fallo(400, "Falta el FTP")
     if not intervals.activa():
         raise Fallo(400, "Conecta antes intervals.icu, en Datos.")
     try:
-        return envio.enviar(d.get("quitar") is True)
+        return _ftp_en_los_dos(d["ftp"]) if "ftp" in d else envio.enviar(d.get("quitar") is True)
     except SinPermiso:
         raise Fallo(400, "intervals.icu no acepta la clave. Vuelve a ponerla en Datos.") from None
     except Limite:
@@ -191,6 +207,8 @@ def ajustar(d):
         _sesion(d["sesion"])
     if "molestia" in d:
         _molestia(d["molestia"])
+    if "ftp" in d:
+        bd.guardar("ftp", _ftp(d["ftp"]))
     if "metas" in d:
         m = d["metas"]
         if not isinstance(m, dict) or not all(k in datos.METAS and isinstance(v, (int, float)) and 0 <= v <= 10000
