@@ -12,7 +12,7 @@ from . import bd, conexiones, config, unir
 GRUPOS = ("strava", "intervals", "archivo", "hevy", "bienestar")
 TABLAS = {"actividades": "actividad", "registros": "origen", "ejercicios": "fuerza", "sueno_y_cuerpo": "bienestar",
           "correcciones": "correccion", "detalles": "detalle"}
-AJUSTES = ("metas", "cita", "plan", "molestia", "ftp", "reglas", "manda", "equipo")
+AJUSTES = ("metas", "cita", "plan", "semanas", "molestia", "ftp", "reglas", "manda", "equipo")
 LEEME = """Todo lo que Folgo guarda de ti, en CSV (texto separado por comas, UTF-8).
 
 actividades      una fila por entreno, con lo repetido ya unido

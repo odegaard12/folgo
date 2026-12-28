@@ -95,6 +95,16 @@ class Sesion(unittest.TestCase):
         cambios.ajustar({"sesion": {"nueva": {"d": "2027-01-10", "f": "suave", "n": "Pilates", "m": 55}}})
         self.assertEqual(datos.todo()["plan"]["n"], "Mi plan")
 
+    def test_las_semanas_guardadas_se_limpian_y_van_en_la_copia(self):
+        s = {"d": "2027-01-11", "f": "bici", "n": "Uno", "m": 60, "x": "", "p": [[3600, 60, 60, 0, ""]]}
+        cambios.ajustar({"semanas": [{"n": " Carga ", "s": [{**s, "e": "si", "otro": 1}], "r": []}]})
+        self.assertEqual(datos.todo()["semanas"], [{"n": "Carga", "s": [s]}])
+        for mal in (None, {}, [3], [{"n": "", "s": [s]}], [{"n": "V", "s": []}], [{"n": "A", "s": [s]}] * 41, [{"n": "A", "s": [s] * 61}]):
+            with self.subTest(str(mal)[:40]), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"semanas": mal})
+        cambios.ajustar({"semanas": []})
+        self.assertEqual(datos.todo()["semanas"], [])
+
     def test_los_tramos_se_quedan_solo_si_sigue_siendo_la_misma(self):
         cambios.ajustar({"plan": {"n": "P", "s": [{"d": "2027-01-12", "f": "bici", "n": "Uno", "m": 60, "p": [[3600, 60, 60, 0, ""]]}]}})
         self.assertIn("p", self.cambiar(pon={"f": "bici", "n": "Uno", "m": 60, "x": "Otra nota"})[0])

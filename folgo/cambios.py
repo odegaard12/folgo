@@ -130,6 +130,16 @@ def _plan(x):
         raise Fallo(400, "Ese archivo no es un plan de Folgo") from None
 
 
+def _semanas(x):
+    """Semanas guardadas para repetir: un nombre y sus sesiones. De la fecha solo cuenta el día de la semana."""
+    if not isinstance(x, list) or len(x) > 40:
+        raise Fallo(400, "Puedes guardar hasta 40 semanas")
+    limpias = [_plan(s) for s in x]
+    if any(len(s["s"]) > 60 for s in limpias):
+        raise Fallo(400, "Esa semana tiene demasiadas sesiones")
+    return [{"n": s["n"], "s": [{k: v for k, v in q.items() if k != "e"} for q in s["s"]]} for s in limpias]
+
+
 def _sesion(x):
     """Añade una sesión al plan, o cambia, quita, mueve o da por hecha una que ya está. Va con su día y su nombre: si el plan ya es otro, no se toca."""
     p = bd.leer("plan")
@@ -214,6 +224,8 @@ def ajustar(d):
         bd.guardar("cita", d["cita"] and _cita(d["cita"]))
     if "plan" in d:
         bd.guardar("plan", d["plan"] and _plan(d["plan"]))
+    if "semanas" in d:
+        bd.guardar("semanas", _semanas(d["semanas"]))
     if "sesion" in d:
         _sesion(d["sesion"])
     if "molestia" in d:

@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.10.0 (29/12/2026)
+
+- Añade al plan sin escribir: elige entre las sesiones que ya has hecho o que ya tienes, con buscador. En ordenador se arrastran al calendario; en el móvil se toca una y luego el día, o los días.
+- Guarda una semana, del plan o de lo que hiciste, y ponla en la que quieras.
+
 ## 1.9.0 (28/12/2026)
 
 - El calendario del plan se ajusta a tu gusto: cuántas semanas ves, tamaño, color, qué datos enseña y qué deportes. Lo que ves es lo que sale al imprimir, en horizontal o en vertical.
