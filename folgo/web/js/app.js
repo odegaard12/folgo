@@ -5,6 +5,8 @@ import { abrir, cambios, repasa } from './ficha.js';
 import { plan } from './plan.js';
 
 const PAG = { hoy: ['Hoy', P.hoy], plan: ['Plan', plan], actividades: ['Actividades', P.actividades], mapa: ['Mapa', P.mapa], tendencias: ['Tendencias', P.tendencias], cuerpo: ['Cuerpo', P.cuerpo], records: ['Récords', P.records], datos: ['Datos', P.datos] };
+/* Tres páginas van juntas en el menú: cómo evolucionas, cómo está tu cuerpo y tus marcas. */
+const JUNTAS = ['tendencias', 'cuerpo', 'records'];
 let actual, pase, parte, debe = false, estrena = true;      // solo se anima al abrir: entre pestañas, la página sale ya entera
 const ir = (p, x) => { pase = x; if (location.hash === '#' + p) pinta(); else location.hash = p };
 async function pinta(queda) {
@@ -12,7 +14,7 @@ async function pinta(queda) {
   const [p0, id] = location.hash.slice(1).split('/'), p = PAG[p0] ? p0 : 'hoy';
   if (p === 'datos' && !P.D.porId.has(id)) parte = id;      // con una ficha abierta, el apartado es el que había debajo
   debe = false; olvidar(); globo(); const viejo = $('#contenido'), m = viejo.cloneNode(false); m.classList.toggle('nueva', estrena); if (estrena) setTimeout(() => m.classList.remove('nueva'), 1300); estrena = false; viejo.replaceWith(m); // main nuevo: se lleva los eventos de la página anterior
-  $('#irplan').hidden = !P.D.plan; $$('#nav a, #irdatos, #irplan').forEach(a => a.hash === '#' + p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
+  const junta = JUNTAS.includes(p); $('#grupo').hidden = !junta; $$('#nav a, #irdatos, #grupo a').forEach(a => a.hash === '#' + p || junta && a.dataset.juntas ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); $('#nav [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
   document.title = PAG[p][0] + ' · Folgo'; const y = scrollY, x = pase; pase = null; actual = p;
   if (!P.D.acts.length && p !== 'datos' && p !== 'plan' && !(p === 'cuerpo' && P.D.bienestar.length)) { document.title = 'Empezar · Folgo'; return P.empezar(m, recarga) }
   setTimeout(() => { if (!m.firstChild) pon(m, h`<p class="cargando" role="status">Un momento</p>`) }, 400);
@@ -27,8 +29,9 @@ const ICO = {   // solo se ven en el móvil
   hoy: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2', actividades: 'M4 6h16M4 12h16M4 18h10',
   plan: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   mapa: 'M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', tendencias: 'M3 17l6-7 4 4 8-9',
-  cuerpo: 'M3 12h4l3-7 4 14 3-7h4', records: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v6M8.5 20h7', datos: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' };
-pon('#nav', Object.entries(PAG).map(([k, [n]]) => h`<a href="#${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${n}</a>`));
+  datos: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' };
+pon('#nav', Object.entries(PAG).filter(([k]) => !JUNTAS.includes(k) || k === JUNTAS[0]).map(([k, [n]]) => h`<a href="#${k}" ${k === JUNTAS[0] ? h`data-juntas="1"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${k === JUNTAS[0] ? 'Evolución' : n}</a>`));
+pon('#grupo', JUNTAS.map(k => h`<a href="#${k}">${PAG[k][0]}</a>`));
 // si ha caducado la entrada que haya delante del servidor (Cloudflare Access u otra), solo se arregla volviendo a cargar la página
 const recargar = el => { const b = document.createElement('button'); b.className = 'boton'; b.textContent = 'Volver a cargar'; b.onclick = () => location.reload(); el.append(' ', b) };
 const tema = () => { $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? 'Oscuro' : 'Claro'; $$('meta[name=theme-color]').forEach(e => { e.content = document.documentElement.dataset.tema === 'claro' ? '#fbfbfa' : '#101214' }) }; tema();

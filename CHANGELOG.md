@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.12.0 (29/12/2026)
+
+- Menú más corto: Hoy, Plan, Actividades, Mapa, Evolución y Datos. Tendencias, Cuerpo y Récords están juntas en Evolución, cada una en su pestaña.
+- En el móvil, Plan pasa a la barra de abajo. «Oscuro» y «Salir» están en Datos, para que arriba quede limpio.
+
 ## 1.11.0 (29/12/2026)
 
 - Plan, más sencillo: en vez de una página muy larga, cuatro apartados. Semana, Calendario, Progreso y Ajustes.
