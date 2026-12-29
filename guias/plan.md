@@ -4,7 +4,9 @@
 
 En **Plan** pulsas «Traer un plan» y eliges un archivo `.json`. Sustituye al que hubiera. Se guarda en tu servidor, va dentro de la copia de tus datos y se quita desde la misma página. También puedes empezarlo a mano, sin archivo.
 
-En el **Calendario** arrastras una sesión a otro día, la pulsas para cambiarla o quitarla y añades otras con el «+» de cada día. En «Tus sesiones y semanas» coges una sesión que ya hiciste y la sueltas en el día que quieras, y guardas semanas enteras para repetirlas. Si te equivocas, «Deshacer», también después de recargar la página. En «Ajustar el diseño» eliges tamaño, color, datos y deportes, y «Imprimir» saca justo lo que estés viendo. En «Una semana cualquiera» cambias un deporte de día en todas las semanas que quedan.
+Plan tiene cuatro apartados: **Semana** (lo que toca y tus reglas), **Calendario**, **Progreso** y **Ajustes** (rodillo, FTP, archivo).
+
+En el **Calendario** arrastras una sesión a otro día, la pulsas para cambiarla o quitarla y añades otras con el «+» de cada día. En «Repetir sesiones o semanas» coges una sesión que ya hiciste y la sueltas en el día que quieras, y guardas semanas enteras para repetirlas. Si te equivocas, «Deshacer», también después de recargar la página. En «Diseño e imprimir» eliges cuántas semanas, tamaño, color, datos y deportes, y «Imprimir» saca justo lo que estés viendo. En Ajustes cambias un deporte de día en todas las semanas que quedan.
 
 ```json
 {
@@ -24,7 +26,7 @@ En el **Calendario** arrastras una sesión a otro día, la pulsas para cambiarla
 | `n` | Nombre del plan, del bloque o de la sesión |
 | `b` | Bloques del plan, cada uno con el día en que empieza (`d`) y una explicación (`x`) |
 | `s` | Sesiones: día (`d`), deporte (`f`), minutos (`m`), explicación (`x`) y, si hace falta, una condición (`si`) |
-| `f` | `raqueta`, `correr`, `caminar`, `bici`, `suave`, `agua`, `fuerza` u `otros` |
+| `f` | `raqueta`, `correr`, `caminar`, `bici`, `suave`, `agua`, `fuerza` u `otros`. Lo que va como `otros`, por ejemplo una cita con el fisio, sale en su día pero no suma horas ni carga |
 | `e` | `si` si la diste por hecha a mano y `no` si la saltaste. Lo pone Folgo |
 | `p` | Tramos de bici: segundos, potencia al empezar y al acabar en % del FTP, cadencia (0 si da igual) y el texto que sale en pantalla |
 | `r` | Reglas que quieres tener a la vista: título (`t`) y texto (`x`) |
@@ -35,7 +37,7 @@ Desde la propia página puedes pasar una sesión a otro día, marcarla como hech
 
 ## Al rodillo, solo
 
-Con intervals.icu conectado en Datos, abre Plan y pulsa «Enviar a intervals.icu». Folgo pone en su calendario las sesiones de bici con tramos que faltan. MyWhoosh las lee de ahí si lo conectas una vez en su apartado Connections, y enseña las de los próximos 7 días. Guarda ahí mismo tu FTP: cambia también en intervals.icu y cada entreno te dice sus vatios. En MyWhoosh ponlo tú, porque usa el suyo.
+Con intervals.icu conectado en Datos, abre Plan, Ajustes, y pulsa «Enviar a intervals.icu». Folgo pone en su calendario las sesiones de bici con tramos que faltan. MyWhoosh las lee de ahí si lo conectas una vez en su apartado Connections, y enseña las de los próximos 7 días. Guarda ahí mismo tu FTP: cambia también en intervals.icu y cada entreno te dice sus vatios. En MyWhoosh ponlo tú, porque usa el suyo.
 
 Las rampas van en escalones y los tramos sin texto, porque MyWhoosh no las lee bien de otra forma. Si mueves o saltas una sesión en Folgo, también cambia allí. Folgo solo toca los entrenos que ha puesto él.
 

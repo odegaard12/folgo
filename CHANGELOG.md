@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.11.0 (29/12/2026)
+
+- Plan, más sencillo: en vez de una página muy larga, cuatro apartados. Semana, Calendario, Progreso y Ajustes.
+- El calendario deja a la vista lo justo. Cuántas semanas ves, el diseño y la impresión están juntos en «Diseño e imprimir».
+- Una cita que no es deporte, como el fisio, sale en su día, pero no suma horas ni carga.
+- «Esta semana», en Hoy, dice lo que llevas y lo que te queda, y explica aparte lo que depende de una condición.
+
 ## 1.10.1 (29/12/2026)
 
 - «Deshacer» en el plan sigue ahí después de recargar la página, hasta que cierras la pestaña o sales.

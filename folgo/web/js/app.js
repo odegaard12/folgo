@@ -44,7 +44,7 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-abre
 addEventListener('hashchange', e => {
   const [de, a] = [e.oldURL, e.newURL].map(u => new URL(u).hash.split('/'));
   if (de[0] === a[0] && [de, a].some(x => P.D?.porId.has(x[1]))) return;   // solo se ha abierto o cerrado una ficha
-  const q = u => { const t = new URL(u).hash.slice(1) || 'hoy'; return t.startsWith('datos') ? t : t.split('/')[0] }; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL).split('/')[0]) pinta() });
+  const q = u => { const t = new URL(u).hash.slice(1) || 'hoy'; return /^(datos|plan)/.test(t) ? t : t.split('/')[0] }; if (q(e.oldURL) !== q(e.newURL) || actual !== q(e.newURL).split('/')[0]) pinta() });
 // lo nuevo se pinta cuando no molesta: ni con una ficha abierta, ni escribiendo, ni moviendo el mapa
 const alDia = () => { if (!debe || actual === 'datos' || actual === 'mapa' || $('dialog[open]') || document.activeElement?.matches('input') || P.D.porId.has(location.hash.split('/')[1])) return; pinta(true) };
 $$('dialog').forEach(d => d.addEventListener('close', () => setTimeout(alDia, 300)));      // la dirección tarda un momento en volver
