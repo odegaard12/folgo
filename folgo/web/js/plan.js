@@ -87,6 +87,19 @@ export function planHoy() {
   return h`<div class="cita toca"><div class="cab"><h2>${hoy.length ? 'Hoy te toca' : 'Lo siguiente'}</h2><a class="gris" href="#plan">Ver el plan</a></div>${l.map(x => h`<p class="gris"><b>${x.n}</b>${cita(x) ? '' : `, ${hm(x.m * 60)}`}${hoy.length ? '' : `, ${fecha(x.d)}`}.${x.si ? h` Solo si ${x.si}` : ''}</p>`)}${hoy.length && D.plan.r.length && D.molestia?.d[HOY] >= 4 ? h`<p class="aviso">Hoy has apuntado un ${D.molestia.d[HOY]} en «${D.molestia.n}». Mira <a href="#plan">tus reglas</a> antes de empezar.</p>` : ''}</div>`;
 }
 
+/* Lo de todos los días, como unos ejercicios: no va en el calendario ni suma horas. Se tacha desde Hoy o día a día en la semana. */
+const cuantos = x => `${x.d.filter(d => num(d) > NHOY - 7 && num(d) <= NHOY).length} de los últimos 7 días`;
+export const habitosHoy = () => D.habitos.map(x => h`<p class="mol habito"><label><input type="checkbox" data-habito="${x.n}" data-dia="${HOY}" ${x.d.includes(HOY) ? h`checked` : ''}> ${x.n}</label><span class="gris">${cuantos(x)}</span></p>`);
+const cadaDia = () => { const L = lunes(NHOY); return h`<section id="cada"><div class="cab"><h2>Cada día</h2><p>Ejercicios, estirar, lo que quieras hacer a diario. Se tacha aquí o en Hoy, y no suma horas ni carga.</p></div>
+${D.habitos.length ? h`<ul class="habitos">${D.habitos.map(x => h`<li><div><b>${x.n}</b>${x.x ? h`<p class="gris">${x.x}</p>` : ''}<p class="gris">${cuantos(x)} <button class="plano" data-nohabito="${x.n}" aria-label="Quitar ${x.n}">Quitar</button></p></div><div class="siete" role="group" aria-label="${x.n}, esta semana">${SEM.map((d, i) => { const k = iso(L + i); return h`<button data-habito="${x.n}" data-dia="${k}" aria-pressed="${x.d.includes(k)}" aria-label="${fecha(k)}" ${L + i > NHOY ? h`disabled` : ''}>${d}</button>` })}</div></li>`)}</ul>` : ''}
+<form id="habito" class="mueve"><label>Nombre<input name="n" required maxlength="60" autocomplete="off" placeholder="Estirar 10 minutos"></label><label>Notas<input name="x" maxlength="500" autocomplete="off" placeholder="Series, cuándo"></label><button class="boton">Añadir</button></form></section>` };
+export function habitos(m, recarga) {
+  const manda = async (x, dice) => { try { await api('/api/ajustes', { habito: x }); const y = scrollY; await recarga(); scrollTo(0, y); avisar(dice) } catch (e) { avisar(e.message) } };
+  $$('[data-habito]', m).forEach(b => { const caja = b.type === 'checkbox', va = () => { const v = caja ? b.checked : b.getAttribute('aria-pressed') !== 'true'; manda({ n: b.dataset.habito, dia: b.dataset.dia, v }, v ? 'Hecho.' : 'Sin tachar.') }; if (caja) b.onchange = va; else b.onclick = va });
+  $$('[data-nohabito]', m).forEach(b => b.onclick = () => { if (b.dataset.seguro) return manda({ n: b.dataset.nohabito, quita: true }, 'Quitado.'); b.dataset.seguro = 1; b.removeAttribute('aria-label'); b.textContent = 'Púlsalo otra vez: se borra también lo tachado' });
+  const f = $('#habito', m); if (f) f.onsubmit = e => { e.preventDefault(); const c = f.elements, n = c.n.value.trim(); if (!n) return c.n.focus(); manda({ n, x: c.x.value.trim() }, 'Listo. Ya sale en Hoy.') };
+}
+
 /* El calendario: una fila por semana, con sus horas y su carga. En el teléfono, cada semana es una lista de días. */
 function calendario(P, e, W_, por) {
   const ve = x => !V.sin.includes(x.f), si = q => !V.no.includes(q), vivas = w => deSemana(w).filter(x => x.e !== 'no' && ve(x));
@@ -131,7 +144,7 @@ const ajustes = P => h`<details class="ajustes" ${abierto ? h`open` : ''}><summa
 const APARTADOS = { semana: 'Semana', calendario: 'Calendario', progreso: 'Progreso', ajustes: 'Ajustes' }; let apartado = 'semana';
 export function plan(m, _, recarga) {
   if (!D.plan) {
-    pon(m, h`<section><div class="cab"><h1>Plan</h1><p>Tus entrenos de las próximas semanas, con lo que toca cada día. Folgo mira lo que vas haciendo y lo tacha solo. Los de bici se descargan para el rodillo.</p></div><p class="acciones">${carga()}<button class="boton" data-nueva="${HOY}">Empezar uno a mano</button>${desh()}</p><p class="nota">Se trae de un archivo .json con las sesiones. El formato está en la guía «Traer un plan» del proyecto.</p></section>`);
+    pon(m, h`<section><div class="cab"><h1>Plan</h1><p>Tus entrenos de las próximas semanas, con lo que toca cada día. Folgo mira lo que vas haciendo y lo tacha solo. Los de bici se descargan para el rodillo.</p></div><p class="acciones">${carga()}<button class="boton" data-nueva="${HOY}">Empezar uno a mano</button>${desh()}</p><p class="nota">Se trae de un archivo .json con las sesiones. El formato está en la guía «Traer un plan» del proyecto.</p></section>${cadaDia()}`);
     return engancha(m, recarga);
   }
   const P = D.plan, e = listo(), L0 = lunes(NHOY), ini = lunes(num(P.s[0].d)), fin = lunes(num(P.s.at(-1).d)), pas = P.s.filter(x => !cita(x) && x.d < HOY && !x.si && x.e !== 'no'), ok = pas.filter(x => x.e || e.has(x)).length;
@@ -143,7 +156,7 @@ export function plan(m, _, recarga) {
   const vistas = V.sem ? Array.from({ length: V.sem }, (_, i) => W + corre * paso + 7 * i) : W_;
   const partes = {
     semana: () => h`<section><div class="cab"><h2>${antes ? 'La primera semana' : W === L0 ? 'Esta semana' : 'La última semana'}</h2><span class="gris">${b ? b.n + ', ' : ''}${cuenta()}</span></div><ul class="ses">${esta.map(x => fila(x, e))}</ul></section>
-${P.r.length ? h`<section><div class="cab"><h2>Reglas</h2></div><div class="normas">${P.r.map(q => h`<details class="sem"><summary>${q.t}</summary><p class="gris">${q.x}</p></details>`)}</div></section>` : ''}`,
+${cadaDia()}${P.r.length ? h`<section><div class="cab"><h2>Reglas</h2></div><div class="normas">${P.r.map(q => h`<details class="sem"><summary>${q.t}</summary><p class="gris">${q.x}</p></details>`)}</div></section>` : ''}`,
     calendario: () => h`<section id="calendario" class="${V.papel} ${cogida ? 'poniendo' : ''}"><div class="cab"><h2>${corta(iso(vistas[0]))} a ${corta(iso(vistas.at(-1) + 6))}</h2>${V.sem ? h`<div class="acciones"><button class="boton" data-corre="-1" ${vistas[0] <= ini ? h`disabled` : ''}>Antes</button><button class="boton" data-corre="1" ${vistas.at(-1) >= fin ? h`disabled` : ''}>Después</button></div>` : ''}<p>${estrecha ? 'Toca una sesión para cambiarla, o el + para añadir otra.' : 'Arrastra una sesión a otro día, púlsala para cambiarla o usa el + para añadir otra.'}</p></div><div class="extras">${bandeja(W_)}${ajustes(P)}</div>${calendario(P, e, vistas, por)}</section>`,
     progreso: () => h`${n > 2 ? h`<section><div class="cab"><h2>Semana a semana</h2><div class="modos" role="group" aria-label="Medida">${['Horas', 'Carga'].map(v => h`<button data-medida="${v}" aria-pressed="${v === medida}">${v}</button>`)}</div></div><div id="semanas"></div></section>` : ''}
 ${A ? h`<section><div class="cab"><h2>Adónde lleva</h2>${textoAdonde(A)}</div><div id="adonde"></div></section>` : ''}
@@ -191,6 +204,7 @@ const rodillo = () => {
 const miFtp = () => h`<form class="mueve" id="ftp"><label>Tu FTP, en vatios<input type="number" name="w" min="50" max="600" step="1" inputmode="numeric" required value="${D.ftp ?? ''}"></label><button class="boton">Guardar</button></form><p>De él salen los vatios de cada entreno. ${D.conexiones?.intervals ? 'Al guardarlo cambia también en intervals.icu. ' : ''}En MyWhoosh tienes que ponerlo tú: usa el suyo.</p>`;
 const carga = () => h`<label class="suelta"><input type="file" accept=".json,application/json"><span class="boton lleno">Traer un plan</span></label>`;
 function engancha(m, recarga) {
+  habitos(m, recarga);
   const manda = async (x, dice) => { try { await api('/api/ajustes', { plan: x }); avisar(dice); await recarga() } catch (e) { avisar(e.message) } };
   const rueda = async () => { if (D.rodillo && D.conexiones?.intervals) return api('/api/rodillo', {}).then(() => '', e => `Cambiado aquí, pero no en el rodillo. ${e.message}`) }, vuelve = async dice => { const y = scrollY; await recarga(); scrollTo(0, y); avisar(dice) };
   const guarda = async (c, dice, bici) => { const a = D.plan; try { await api('/api/ajustes', c); const o = bici && await rueda(); await vuelve(o || dice); previos.push({ a, b: foto() }); apila(); pintaDesh() } catch (e) { avisar(e.message) } };

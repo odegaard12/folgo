@@ -187,6 +187,32 @@ def _molestia(x):
     bd.guardar("molestia", m)
 
 
+def _habito(x):
+    """Algo que quieres hacer todos los días, como unos ejercicios. El nombre lo distingue: se apunta, se tacha un día o se quita."""
+    hs = bd.leer("habitos") or []
+    try:
+        n = _texto(x["n"], 60)
+        h = next((q for q in hs if q["n"] == n), None)
+        if x.get("quita") is True:
+            hs = [q for q in hs if q["n"] != n]
+        elif "dia" in x:
+            dia = date.fromisoformat(x["dia"])
+            if type(x["v"]) is not bool or not date(2000, 1, 1) <= dia <= date.today() + timedelta(days=1):
+                raise ValueError
+            h["d"] = sorted({*h["d"], dia.isoformat()} if x["v"] else {*h["d"]} - {dia.isoformat()})
+        else:
+            t = _texto(x.get("x", ""), 500, True)
+            if h:
+                h["x"] = t
+            elif len(hs) < 10:
+                hs.append({"n": n, "x": t, "d": []})
+            else:
+                raise Fallo(400, "Puedes tener hasta 10")
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise Fallo(400, "Revisa el nombre y el día") from None
+    bd.guardar("habitos", hs or None)
+
+
 def _ftp(w):
     if w is not None and (type(w) is not int or not 50 <= w <= 600):
         raise Fallo(400, "El FTP va en vatios, de 50 a 600")
@@ -230,6 +256,8 @@ def ajustar(d):
         _sesion(d["sesion"])
     if "molestia" in d:
         _molestia(d["molestia"])
+    if "habito" in d:
+        _habito(d["habito"])
     if "ftp" in d:
         bd.guardar("ftp", _ftp(d["ftp"]))
     if "metas" in d:

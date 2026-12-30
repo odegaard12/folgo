@@ -119,6 +119,31 @@ class Sesion(unittest.TestCase):
         self.assertEqual([s["n"] for s in datos.todo()["plan"]["s"]], ["Uno", "Dos"])
 
 
+class CadaDia(unittest.TestCase):
+    def test_se_tacha_se_cambia_y_se_quita(self):
+        self.addCleanup(lambda: bd.guardar("habitos", None))
+        for mal in ({"n": ""}, {"n": "Nadie", "dia": "2026-05-01", "v": True}, {"n": "Nadie", "x": 3}, 5, None):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"habito": mal})
+        cambios.ajustar({"habito": {"n": " Estirar ", "x": "10 min"}})
+        for v in (True, True):
+            cambios.ajustar({"habito": {"n": "Estirar", "dia": "2026-05-01", "v": v}})
+        cambios.ajustar({"habito": {"n": "Estirar", "x": "15 min"}})              # cambiar la nota no pierde lo tachado
+        self.assertEqual(datos.todo()["habitos"], [{"n": "Estirar", "x": "15 min", "d": ["2026-05-01"]}])
+        for mal in ({"n": "Estirar", "dia": "2199-01-01", "v": True}, {"n": "Estirar", "dia": "2026-05-01", "v": 1}, {"n": "Estirar", "dia": "x", "v": True}):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"habito": mal})
+        cambios.ajustar({"habito": {"n": "Estirar", "dia": "2026-05-01", "v": False}})
+        self.assertEqual(datos.todo()["habitos"][0]["d"], [])
+        for i in range(9):
+            cambios.ajustar({"habito": {"n": f"Otro {i}"}})
+        with self.assertRaises(cambios.Fallo):
+            cambios.ajustar({"habito": {"n": "Uno más"}})
+        for q in datos.todo()["habitos"]:
+            cambios.ajustar({"habito": {"n": q["n"], "quita": True}})
+        self.assertEqual(datos.todo()["habitos"], [])
+
+
 class Molestia(unittest.TestCase):
     def test_se_apunta_se_cambia_y_se_quita(self):
         self.addCleanup(cambios.ajustar, {"molestia": None})
@@ -521,6 +546,15 @@ class Acceso(unittest.TestCase):
         bd.guardar("totp", None)
         acceso.poner_clave(CLAVE)
         self.c = TestClient(app.crear(), base_url="http://localhost:8080", follow_redirects=False)
+
+    def test_un_plan_largo_cabe_y_sin_sesion_no(self):
+        self.addCleanup(bd.guardar, "plan", None)
+        s = [{"d": "2027-01-04", "f": "correr", "n": f"Sesión {i}", "m": 30, "x": "ñ" * 1000} for i in range(60)]
+        manda = lambda n: self.c.post("/api/ajustes", json={"plan": {"n": "Largo", "s": s, "relleno": "a" * n}}, headers=self.O).status_code
+        self.assertEqual(manda(0), 401)
+        self.assertEqual(self.c.post("/acceso", json={"clave": "a" * 70000}, headers=self.O).status_code, 413)
+        self.entrar()
+        self.assertEqual((manda(0), manda(600000)), (200, 413))
 
     def entrar(self, clave=CLAVE, **k):
         return self.c.post("/acceso", json={"clave": clave, **k}, headers=self.O)

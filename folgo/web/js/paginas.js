@@ -4,7 +4,7 @@ import { roda } from './roda.js';
 import { Mapa, decodificar, aMundo, saltos, cuadros, mayorBloque, ladoKm } from './mapa.js';
 import { abrir } from './ficha.js';
 import { verAnio } from './anio.js';
-import { DIAS, planHoy, previsto, quedaHoy } from './plan.js';
+import { DIAS, habitos, habitosHoy, planHoy, previsto, quedaHoy } from './plan.js';
 import { predice, empujon } from './rodillo.js';
 
 export let D;
@@ -103,12 +103,12 @@ export function hoy(m, _, recarga) {
   const c = proxima(), y = c?.f === 'correr' && harias(c.km), largo = c?.km ? Math.max(0, ...D.acts.filter(a => a.f === c.f && num(a.t) > NHOY - 42).map(a => a.km)) : 0;
   const he = cumplida(), cita = he ? comoFue(he) : c ? h`<div class="cita"><div class="cab"><h2>${c.nombre}</h2><span class="gris">${c.faltan ? c.faltan === 1 ? 'mañana' : `faltan ${c.faltan} días` : 'es hoy'}</span></div><p class="gris">${fecha(c.fecha)}${c.km ? `, ${nf(c.km, 1)} km` : ''}. ${y ? h`A día de hoy podrías hacer <b>${reloj(y)}</b>, a ${reloj(y / c.km)} /km. ` : ''}${largo ? `Lo más largo que has hecho en seis semanas: ${nf(largo, 1)} km.` : ''}</p></div>` : '';
   const movil = matchMedia('(max-width:900px)').matches, RO = h`<div class="roda"></div>`;     // en el teléfono, antes lo de hoy que lo del año
-  pon(m, h`<section class="portada"><div><h1>${t[0]}</h1><p class="lema">${t[1]}</p><dl class="datos">${r.map(x => h`<div><dt>${x[0]}</dt><dd><b>${x[1]}</b><span>${x[2]}</span></dd></div>`)}</dl>${planHoy()}${molestiaHoy()}${cita}</div>${movil ? '' : RO}</section>
+  pon(m, h`<section class="portada"><div><h1>${t[0]}</h1><p class="lema">${t[1]}</p><dl class="datos">${r.map(x => h`<div><dt>${x[0]}</dt><dd><b>${x[1]}</b><span>${x[2]}</span></dd></div>`)}</dl>${planHoy()}${habitosHoy()}${molestiaHoy()}${cita}</div>${movil ? '' : RO}</section>
 <section class="dos"><div><div class="cab"><h2>Esta semana</h2><span class="gris">${sem.length ? `Llevas ${hm(suma(sem, a => a.m))}.` : porHacer ? '' : 'Aún sin actividades.'}${porHacer ? ` Te quedan ${hm(porHacer)} del plan.` : ''}</span></div><div class="semana">${SEM.map((d, i) => { const l = sem.filter(a => num(a.t) === L0 + i); return h`<div class="${L0 + i === NHOY ? 'hoy' : ''}"><div class="col">${falta[i].map(x => h`<a class="previsto ${x.si ? 'quiza' : ''}" href="#plan" style="height:${x.m * 60 / tope * 110}px;border-color:var(--${x.f})" aria-label="Del plan: ${x.n}, ${hm(x.m * 60)}${x.si ? ', si puedes' : ''}" title="Del plan: ${x.n} · ${hm(x.m * 60)}${x.si ? ', si puedes' : ''}"></a>`)}${l.map(a => h`<button data-abre="${a.id}" style="height:${a.m / tope * 110}px;background:var(--${a.f})" aria-label="${a.n || dep(a.s)}, ${hm(a.m)}" title="${a.n || dep(a.s)} · ${hm(a.m)}"></button>`)}</div><span>${d}</span><span>${l.length ? hm(suma(l, a => a.m)) : falta[i].length ? hm(suma(falta[i], x => x.m * 60)) : ''}</span></div>` })}</div>${dudosas.map(x => h`<p class="nota" style="margin-top:14px">Aparte, el ${DIAS[ds(num(x.d))]}: ${x.n}, ${hm(x.m * 60)}, solo si ${x.si}.</p>`)}${pasada}${margen}</div>
 <div><div class="cab"><h2>Objetivos</h2><a class="gris" href="#datos/objetivos">Cambiar</a></div><ul class="metas">${metas.map(([n, v, o, f]) => h`<li><span>${n}</span><div class="barra"><i style="width:${Math.min(100, v / o * 100)}%"></i></div><span><b class="${v >= o ? 'verde' : ''}">${f(v)}</b> de ${f(o)}</span></li>`)}</ul>${metas.length ? h`<p class="nota" style="margin-top:18px">${faltan(quedan, quedaMes)}</p>` : ''}</div></section>
 ${movil ? h`<section>${RO}</section>` : ''}<section><div class="cab"><h2>Lo último</h2><a class="gris" href="#actividades">Ver todas</a></div>${listado(D.acts.slice(-7).reverse())}${taldia().map((a, i) => h`<p class="taldia">${i ? 'Y en' : 'Tal día como hoy, en'} ${a.t.slice(0, 4)}: <button data-abre="${a.id}">${a.n || dep(a.s)}</button>, ${a.km ? nf(a.km, 1) + ' km en ' : ''}${hm(a.m)}.</p>`)}</section>`);
   roda($('.roda', m), D.acts, abrir, y => verAnio(D, y, rutas));
-  apunta(m, recarga);
+  apunta(m, recarga); habitos(m, recarga);
   const cd = $('[data-condorsal]', m); if (cd) cd.onclick = async () => { cd.disabled = true; try { await api('/api/ajustes', { dorsales: he.o.map(o => [...o, true]) }); avisar('Apuntada en Récords, con tus otras pruebas.'); await recarga() } catch (e) { cd.disabled = false; avisar(e.message) } };
 }
 
@@ -153,7 +153,7 @@ const vista = () => est.vista || (est.calor ? 'Calor' : 'Rutas');
 export async function mapa(m) {
   pon(m, h`<section><div class="cab"><h1>Mapa</h1><span class="gris" id="mres" role="status">Cargando rutas</span></div><div class="buscar">${modos('Vista', ['Rutas', 'Calor', 'Explorado'], vista())}<span id="mcu"></span><button class="boton" id="todo">Ver todo</button><div class="chips" id="mfam"></div></div><div class="grande" id="elmapa"></div><p class="nota" id="mexp" hidden></p><div class="tiempo"><button class="boton" id="play">Reproducir</button><input type="range" id="hasta" min="0" aria-label="Hasta qué fecha se ven las rutas"><output id="hf"></output></div></section>`);
   await rutas();
-  if (!$('#elmapa')) return;
+  if (!m.isConnected) return;     // mientras llegaban las rutas te has ido, o se ha pintado otra vez
   if (!RUTAS.length) { $('#mres').textContent = 'Aún no hay rutas con GPS'; return }
   const M = new Mapa($('#elmapa'), { alElegir: r => { $('.elegida', m)?.remove(); if (r) $('#elmapa').insertAdjacentHTML('beforeend', String(h`<button class="elegida" data-abre="${r.id}"><b>${r.a.n || dep(r.a.s)}</b><span>${fecha(r.a.t)} · ${nf(r.a.km, 1)} km · ${ritmo(r.a)}</span></button>`)) } });
   pon('#mcu', periodo(RUTAS.map(r => r.a))); const ra = $('#hasta'), sel = $('#cuando'); let fam = null, cron, n0;
@@ -377,6 +377,7 @@ const PARTES = { fuentes: 'Fuentes', revisar: 'Revisar', objetivos: 'Objetivos',
 export async function datos(m, parte, recarga) {
   if (!PARTES[parte]) parte = 'fuentes';
   const [seg, oc] = await Promise.all([api('/api/seguridad'), api('/api/ocultas')]), conCoche = D.acts.filter(a => a.q.includes('coche')), dudas = D.acts.filter(a => a.q.some(k => k !== 'coche')), porVer = D.acts.filter(a => a.q.length).length, unidas = D.acts.filter(a => a.o.length > 1).length, reg = suma(Object.values(D.registros), x => x);
+  if (!m.isConnected) return;     // te has ido antes de que llegara: aquí ya no hay nada que pintar
   const nm = { horas: 'Horas a la semana', dias: 'Días activos a la semana', fuerza: 'Sesiones de gimnasio a la semana', correr: 'Km corriendo al mes', sueno: 'Horas de sueño' };
   pon(m, h`<section><div class="cab"><h1>Datos</h1><button class="boton" data-ac="sincroniza" ${D.trabajando ? h`disabled` : ''}>${D.trabajando ? 'Sincronizando' : 'Sincronizar ahora'}</button></div><nav class="sub" aria-label="Apartados de Datos">${Object.entries(PARTES).map(([k, n]) => h`<a href="#datos/${k}" ${k === parte ? h`aria-current="page"` : ''}>${n}${k === 'revisar' && porVer ? h` <b>${porVer}</b>` : ''}</a>`)}</nav></section>
 <section data-p="fuentes">${fuentes()}</section>

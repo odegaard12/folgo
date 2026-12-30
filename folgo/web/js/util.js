@@ -7,8 +7,9 @@ const esc = v => v == null || v === false ? '' : v instanceof Html ? v.t : Array
 const val = (v, antes) => typeof v === 'boolean' && /aria-\w+="$/.test(antes) ? String(v) : esc(v);     // aria-pressed="" no significa «no»
 export const h = (s, ...v) => new Html(s.reduce((a, t, i) => a + val(v[i - 1], s[i - 1]) + t));
 /* al repintar se devuelve el foco al mismo botón: con teclado, si no, habría que volver a empezar */
+export const foco = el => { const f = document.activeElement; return f !== el && el.contains(f) ? Object.entries(f.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '' };
 export const pon = (el, x) => {
-  el = typeof el === 'string' ? $(el) : el; const f = document.activeElement, q = f !== el && el.contains(f) ? Object.entries(f.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '';
+  el = typeof el === 'string' ? $(el) : el; const q = foco(el);
   el.innerHTML = esc(x); if (q) $(q, el)?.focus({ preventScroll: true });
 };
 

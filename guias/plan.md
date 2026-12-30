@@ -31,9 +31,13 @@ En el **Calendario** arrastras una sesión a otro día, la pulsas para cambiarla
 | `p` | Tramos de bici: segundos, potencia al empezar y al acabar en % del FTP, cadencia (0 si da igual) y el texto que sale en pantalla |
 | `r` | Reglas que quieres tener a la vista: título (`t`) y texto (`x`) |
 
-Hasta 500 sesiones y 64 KB. Folgo da una sesión por hecha si ese día hay un entreno de ese deporte; si no, si lo hay en la misma semana y no cuenta ya para otra.
+Hasta 500 sesiones y 512 KB. Folgo da una sesión por hecha si ese día hay un entreno de ese deporte; si no, si lo hay en la misma semana y no cuenta ya para otra.
 
 Desde la propia página puedes pasar una sesión a otro día, marcarla como hecha si no la grabaste, o saltarla.
+
+## Lo de cada día
+
+Unos ejercicios, estirar o tomarte la tensión no son una sesión: en Semana, dentro de «Cada día», les pones nombre y salen en Hoy con una casilla. Ves cuántos de los últimos 7 días lo has hecho y puedes tachar un día de esta semana que se te olvidó. No suma horas ni carga, y sigue ahí aunque cambies de plan.
 
 ## Al rodillo, solo
 

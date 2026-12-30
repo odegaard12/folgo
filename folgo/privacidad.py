@@ -12,7 +12,7 @@ from . import bd, conexiones, config, unir
 GRUPOS = ("strava", "intervals", "archivo", "hevy", "bienestar")
 TABLAS = {"actividades": "actividad", "registros": "origen", "ejercicios": "fuerza", "sueno_y_cuerpo": "bienestar",
           "correcciones": "correccion", "detalles": "detalle"}
-AJUSTES = ("metas", "cita", "plan", "semanas", "molestia", "ftp", "reglas", "manda", "equipo")
+AJUSTES = ("metas", "cita", "plan", "semanas", "molestia", "habitos", "ftp", "reglas", "manda", "equipo")
 LEEME = """Todo lo que Folgo guarda de ti, en CSV (texto separado por comas, UTF-8).
 
 actividades      una fila por entreno, con lo repetido ya unido
@@ -21,7 +21,7 @@ ejercicios       series, repeticiones y kilos
 sueno_y_cuerpo   sueño en segundos, pulso en reposo, HRV, pasos y peso por día
 correcciones     lo que cambiaste a mano y tus notas
 detalles         kilómetro a kilómetro y series de pulso, ritmo y altitud (en JSON)
-ajustes.json     objetivos, próxima cita, plan de entreno, molestias, FTP, reglas de deporte y nombres de tu material
+ajustes.json     objetivos, próxima cita, plan de entreno, molestias, lo de cada día, FTP, reglas de deporte y nombres de tu material
 
 La columna «traza» es la ruta en formato «encoded polyline».
 No van la contraseña ni las claves de tus fuentes. Ojo: las rutas pueden enseñar dónde vives.

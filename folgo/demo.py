@@ -149,6 +149,7 @@ def preparar():
     bd.guardar("plan", _plan(hoy))
     bd.guardar("ftp", 210)
     bd.guardar("molestia", {"n": "Rodilla derecha", "d": {(hoy - timedelta(days=k)).isoformat(): max(0, min(10, round(1 + k / 9 + az.uniform(-1, 1)))) for k in range(1, 40) if k % 6}})
+    bd.guardar("habitos", [{"n": "Movilidad de cadera", "x": "Diez minutos antes de cenar.", "d": sorted((hoy - timedelta(days=k)).isoformat() for k in range(1, 30) if k % 5)}])
     bd.guardar("equipo", {"g1": ["Azules de rodar", 741.3, True], "g2": ["Verdes de rodar", 512.6, False], "g3": ["Las rápidas", 236.1, False],
                           "g4": ["De monte", 388.4, False], "g5": ["De pádel", 0, False], "b1": ["Bici de carretera", 1413.2, False]})
     with bd.abrir() as c:

@@ -82,12 +82,12 @@ def api(f):
     """Cuerpo JSON con tamaño limitado, trabajo en un hilo aparte y errores sin detalles internos."""
     @functools.wraps(f)
     async def dentro(r):
-        cuerpo = {}
+        cuerpo, tope = {}, 524288 if r.scope.get("sesion") else 65536      # un plan largo con sus notas pasa de 64 KB
         if r.method == "POST":
             crudo = b""
             async for trozo in r.stream():
                 crudo += trozo
-                if len(crudo) > 65536:
+                if len(crudo) > tope:
                     return JSONResponse({"error": "Demasiado grande"}, 413)
             try:
                 cuerpo = json.loads(crudo or b"{}")

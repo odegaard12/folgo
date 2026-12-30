@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.13.0 (30/12/2026)
+
+- «Cada día», en Plan: ejercicios, estiramientos o lo que quieras hacer a diario. Se tacha desde Hoy, dice cuántos de los últimos 7 días lo has hecho y no suma horas ni carga.
+- Un plan largo con muchas notas ya se puede guardar, deshacer y cambiar de días: el tope de 64 KB se quedaba corto.
+- Salir de Datos o del Mapa antes de que terminaran de cargar podía dar un error por detrás o repetir una importación.
+- Al tachar o apuntar algo con el teclado, el foco vuelve al mismo sitio. Los enlaces pequeños de las cabeceras son más fáciles de tocar.
+
 ## 1.12.0 (29/12/2026)
 
 - Menú más corto: Hoy, Plan, Actividades, Mapa, Evolución y Datos. Tendencias, Cuerpo y Récords están juntas en Evolución, cada una en su pestaña.
