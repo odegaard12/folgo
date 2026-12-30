@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.14.0 (30/12/2026)
+
+- El peso se puede apuntar a mano, en Cuerpo: hasta ahora solo llegaba de intervals.icu o de un archivo.
+- Si ayer apuntaste una molestia de 4 o más y hoy todavía nada, Hoy lo tiene en cuenta en vez de animarte a apretar.
+- «Cada día» enseña los últimos 7 días: el lunes ya se puede tachar lo del domingo.
+- Con el peso apuntado, junto a tu FTP salen los vatios por kilo.
+- El resumen de una molestia para quien te trate dice también qué días hiciste los ejercicios de «Cada día».
+- Si tu plan no tiene carrera en todo el mes, Hoy no te pide los kilómetros corriendo de tus objetivos.
+
 ## 1.13.0 (30/12/2026)
 
 - «Cada día», en Plan: ejercicios, estiramientos o lo que quieras hacer a diario. Se tacha desde Hoy, dice cuántos de los últimos 7 días lo has hecho y no suma horas ni carga.

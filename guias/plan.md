@@ -37,7 +37,7 @@ Desde la propia página puedes pasar una sesión a otro día, marcarla como hech
 
 ## Lo de cada día
 
-Unos ejercicios, estirar o tomarte la tensión no son una sesión: en Semana, dentro de «Cada día», les pones nombre y salen en Hoy con una casilla. Ves cuántos de los últimos 7 días lo has hecho y puedes tachar un día de esta semana que se te olvidó. No suma horas ni carga, y sigue ahí aunque cambies de plan.
+Unos ejercicios, estirar o tomarte la tensión no son una sesión: en Semana, dentro de «Cada día», les pones nombre y salen en Hoy con una casilla. Ves cuántos de los últimos 7 días lo has hecho y puedes tachar uno que se te olvidó. No suma horas ni carga, y sigue ahí aunque cambies de plan.
 
 ## Al rodillo, solo
 

@@ -213,6 +213,21 @@ def _habito(x):
     bd.guardar("habitos", hs or None)
 
 
+def _peso(x):
+    """Los kilos de un día. Sin número, se quita el de ese día."""
+    try:
+        dia, v = date.fromisoformat(x["dia"]), x["v"]
+        if not date(2000, 1, 1) <= dia <= date.today() + timedelta(days=1) or v is not None and (type(v) not in (int, float) or not 20 <= v <= 400):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise Fallo(400, "El peso va en kilos, de 20 a 400") from None
+    if v is not None:
+        return bd.guardar_bienestar([{"dia": dia.isoformat(), "peso": round(v, 1)}])
+    with bd.abrir() as c:
+        c.execute("UPDATE bienestar SET peso=NULL WHERE dia=?", (dia.isoformat(),))
+        c.execute(f"DELETE FROM bienestar WHERE dia=? AND COALESCE({','.join(bd.DIA[1:])}) IS NULL", (dia.isoformat(),))
+
+
 def _ftp(w):
     if w is not None and (type(w) is not int or not 50 <= w <= 600):
         raise Fallo(400, "El FTP va en vatios, de 50 a 600")
@@ -258,6 +273,8 @@ def ajustar(d):
         _molestia(d["molestia"])
     if "habito" in d:
         _habito(d["habito"])
+    if "peso" in d:
+        _peso(d["peso"])
     if "ftp" in d:
         bd.guardar("ftp", _ftp(d["ftp"]))
     if "metas" in d:

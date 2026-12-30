@@ -144,6 +144,29 @@ class CadaDia(unittest.TestCase):
         self.assertEqual(datos.todo()["habitos"], [])
 
 
+class Peso(unittest.TestCase):
+    def test_se_apunta_se_cambia_y_se_quita(self):
+        def dias():
+            return {b["dia"]: b for b in datos.todo()["bienestar"]}
+        def limpia():
+            with bd.abrir() as c:
+                c.execute("DELETE FROM bienestar WHERE dia IN ('2026-05-01','2026-05-02')")
+        self.addCleanup(limpia)
+        for mal in ({"dia": "2026-05-01"}, {"dia": "x", "v": 70}, {"dia": "2199-01-01", "v": 70}, {"dia": "2026-05-01", "v": True},
+                    {"dia": "2026-05-01", "v": "70"}, {"dia": "2026-05-01", "v": 5}, {"dia": "2026-05-01", "v": float("nan")}, 5, None):
+            with self.subTest(mal), self.assertRaises(cambios.Fallo):
+                cambios.ajustar({"peso": mal})
+        for v in (70.04, 71):
+            cambios.ajustar({"peso": {"dia": "2026-05-01", "v": v}})
+        self.assertEqual(dias()["2026-05-01"]["peso"], 71)
+        cambios.ajustar({"peso": {"dia": "2026-05-01", "v": None}})
+        self.assertNotIn("2026-05-01", dias())                                     # no deja un día vacío
+        bd.guardar_bienestar([{"dia": "2026-05-02", "pasos": 9000}])
+        cambios.ajustar({"peso": {"dia": "2026-05-02", "v": 70}})
+        cambios.ajustar({"peso": {"dia": "2026-05-02", "v": None}})
+        self.assertEqual((dias()["2026-05-02"]["pasos"], dias()["2026-05-02"]["peso"]), (9000, None))
+
+
 class Molestia(unittest.TestCase):
     def test_se_apunta_se_cambia_y_se_quita(self):
         self.addCleanup(cambios.ajustar, {"molestia": None})
