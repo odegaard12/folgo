@@ -36,9 +36,9 @@ export function mayorBloque(s) {
 
 /* Mapa propio: teselas de OpenStreetMap debajo y las rutas en un lienzo encima. */
 export class Mapa {
-  constructor(el, { alElegir, fijo } = {}) {
-    this.el = el; this.fondo = !guardado('sinFondo', false); this.rutas = []; this.calor = false; this.vistos = null; this.sel = null; this.punto = null; this.x = .5; this.y = .5; this.z = 3; this.tes = new Map();
-    el.classList.add('mapa'); el.innerHTML = `<div class="tes"></div><canvas ${fijo ? 'role="img" aria-label="Mapa de la ruta"' : 'tabindex="0" role="application" aria-label="Mapa. Se mueve con las flechas y se acerca con más y menos"'}></canvas>${fijo ? '' : '<div class="zoom"><button aria-label="Acercar">+</button><button aria-label="Alejar">&minus;</button></div>'}<a class="osm" ${guardado('sinFondo', false) ? 'hidden' : ''} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;
+  constructor(el, { alElegir, fijo, virtual } = {}) {
+    this.el = el; this.fondo = !virtual && !guardado('sinFondo', false); this.rutas = []; this.calor = false; this.vistos = null; this.sel = null; this.punto = null; this.x = .5; this.y = .5; this.z = 3; this.tes = new Map();
+    el.classList.add('mapa'); el.innerHTML = `<div class="tes"></div><canvas ${fijo ? 'role="img" aria-label="Mapa de la ruta"' : 'tabindex="0" role="application" aria-label="Mapa. Se mueve con las flechas y se acerca con más y menos"'}></canvas>${fijo ? '' : '<div class="zoom"><button aria-label="Acercar">+</button><button aria-label="Alejar">&minus;</button></div>'}<a class="osm" ${this.fondo ? '' : 'hidden'} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;
     this.capa = el.children[0]; this.c = el.children[1]; new ResizeObserver(() => this.pinta()).observe(el);
     if (fijo) return;
     const [mas, menos] = el.querySelectorAll('.zoom button'); mas.onclick = () => this.zoom(1, el.clientWidth / 2, el.clientHeight / 2); menos.onclick = () => this.zoom(-1, el.clientWidth / 2, el.clientHeight / 2);

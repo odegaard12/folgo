@@ -236,7 +236,7 @@ def _ftp(w):
 
 def _ftp_en_los_dos(w):
     intervals.poner_ftp(w)
-    bd.guardar("ftp", w)
+    envio.pon_ftp(w)
     if g := bd.leer("rodillo"):
         bd.guardar("rodillo", {**g, "ftp": w})
     return {"ftp": w}
@@ -276,7 +276,7 @@ def ajustar(d):
     if "peso" in d:
         _peso(d["peso"])
     if "ftp" in d:
-        bd.guardar("ftp", _ftp(d["ftp"]))
+        envio.pon_ftp(_ftp(d["ftp"]))
     if "metas" in d:
         m = d["metas"]
         if not isinstance(m, dict) or not all(k in datos.METAS and isinstance(v, (int, float)) and 0 <= v <= 10000

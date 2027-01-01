@@ -44,6 +44,16 @@ def _falta(plan, puestos):
     return nuevas, libres
 
 
+def pon_ftp(w):
+    """El FTP de ahora y desde qué día: una salida de hace meses se mide con el que tenías entonces."""
+    antes, hoy = bd.leer("ftp"), _hoy()
+    h = [x for x in bd.leer("ftps") or ([["", antes]] if antes else []) if x[0] != hoy]
+    if w and (not h or h[-1][1] != w):
+        h.append([hoy, w])
+    bd.guardar("ftps", h)
+    bd.guardar("ftp", w)
+
+
 def estado(plan, g):
     """Para la página: cuándo se envió y si el plan ha cambiado desde entonces."""
     return g and {"cuando": g["cuando"], "ftp": g.get("ftp"), "cambios": sum(map(len, _falta(plan, g["e"])))}
@@ -54,7 +64,7 @@ def enviar(quitar=False):
     nuevas, sobran = _falta(None if quitar else bd.leer("plan"), g["e"])
     quedan, ftp = [e for e in g["e"] if e["d"] >= _hoy()], None if quitar else intervals.ftp()
     if ftp and not bd.leer("ftp"):
-        bd.guardar("ftp", ftp)
+        pon_ftp(ftp)
     if nuevas:
         r = intervals.crear([{"category": "WORKOUT", "type": "Ride", "indoor": True, "start_date_local": e["d"] + "T00:00:00",
                               "name": e["n"], "description": e["p"]} for e in nuevas])

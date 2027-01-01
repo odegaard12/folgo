@@ -265,6 +265,21 @@ class Rodillo(unittest.TestCase):
             cambios.rodillo({"ftp": 190})
         self.assertEqual(datos.todo()["ftp"], 175, "si allí falla, no se queda a medias")
 
+    def test_el_ftp_recuerda_desde_cuando(self):
+        bd.guardar("ftps", None)
+        self.addCleanup(bd.guardar, "ftps", None)
+        bd.guardar("ftp", 170)
+        for w in (190, 182):
+            cambios.ajustar({"ftp": w})
+        hoy = date.today().isoformat()
+        self.assertEqual(datos.todo()["ftps"], [["", 170], [hoy, 182]], "lo que había antes no tiene fecha, y de cada día queda el último")
+        cambios.ajustar({"ftp": 170})
+        self.assertEqual(datos.todo()["ftps"], [["", 170]], "si vuelve a estar como estaba, no ha cambiado")
+        h = {"ftp": 200, "ftps": [["", 170], ["2026-03-10", 182], ["2026-06-01", 200]]}
+        self.assertEqual([datos._ftp_de(h, d) for d in ("2025-01-01", "2026-03-10", "2026-03-11", "2026-12-01")], [170, 170, 182, 200])
+        self.assertEqual(datos._ftp_de({"ftp": 150}, "2026-01-01"), 150)
+        self.assertIsNone(datos._ftp_de({}, "2026-01-01"))
+
     def test_sin_clave_o_rechazada(self):
         with mock.patch.object(intervals, "pedir", side_effect=SinPermiso), self.assertRaises(cambios.Fallo):
             cambios.rodillo({})
@@ -955,6 +970,13 @@ class Novedades11(unittest.TestCase):
         for t, w in (([0, 60], [0, 0]), ([], []), ([0], [200]), ([0, 60], [None, None])):
             self.assertIsNone(unir.mejores_vatios(t, w))
 
+    def test_carga_con_vatios_si_no_hay_pulso(self):
+        a = {"carga": None, "seg": 3600, "pulso": None, "deporte": "VirtualRide"}
+        self.assertEqual(datos._carga(a, 50, 190, [100, 0], 200), 25)
+        self.assertEqual(datos._carga(a, 50, 190, [200, 0], 200), 100)
+        self.assertEqual(datos._carga(a, 50, 190, [200, 0], None), 45, "sin FTP, por la duración")
+        self.assertEqual(datos._carga(a | {"carga": 61}, 50, 190, [200, 0], 200), 61, "manda la que trae la fuente")
+
     def test_los_vatios_se_promedian_al_reducir(self):
         from folgo.fuentes import reducir
         s = reducir({"time": list(range(2400)), "watts": [100, 300] * 1200, "heartrate": [120] * 2400})
@@ -967,16 +989,16 @@ class Novedades11(unittest.TestCase):
                            f("strava", "2", "20:31:00", "VirtualRide", seg=1700, km=14, traza="_p~iF~ps|U_ulLnnqC")])
         unir.recalcular()
         t = list(range(0, 1700, 10))
-        reloj, rodillo = ({"time": t, "heartrate": [100 + x // 60 for x in t]}, False), ({"time": t, "watts": [165] * len(t)}, False)
+        reloj, rodillo = ({"time": t, "heartrate": [100 + x // 60 for x in t]}, False), ({"time": t, "watts": [170] * len(t)}, False)
         with mock.patch.object(strava, "_series", side_effect=lambda tok, i: reloj if i == "1" else rodillo) as pide:
             strava._series_que_faltan("x")
             strava._series_que_faltan("x")
         self.assertEqual(pide.call_count, 2, "las dos grabaciones, y una sola vez")
         unir.recalcular()
         a, = datos.todo()["acts"]
-        self.assertEqual((a["v"], "z" in a), ([165, 165, 165, 165, None], True))
+        self.assertEqual((a["v"], "z" in a), ([170, 170, 170, 170, None], True))
         s = datos.detalle(a["id"])["series"]
-        self.assertEqual(s["watts"][0], 165)
+        self.assertEqual(s["watts"][0], 170)
         self.assertEqual(s["heartrate"][:3], [101, 101, 101], "el reloj empezó un minuto antes")
         self.assertEqual(datos.rutas(), [], "una ruta virtual no se pinta en tu mapa")
 

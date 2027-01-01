@@ -13,8 +13,8 @@ MEDIDAS = ["400m", "1K", "1 mile", "5K", "10K", "15K", "Half-Marathon", "Maratho
 ZONAS = (.6, .7, .8, .9)      # partes del pulso máximo que separan las cinco zonas
 
 
-def _carga(a, reposo, maximo):
-    """Carga de la fuente; si no hay, se estima con el pulso y, sin pulso, con la duración."""
+def _carga(a, reposo, maximo, vatios=None, ftp=None):
+    """Carga de la fuente; si no hay, se estima con el pulso; sin pulso, con los vatios, y si no, con la duración."""
     if a["carga"]:
         return round(a["carga"])
     h = (a["seg"] or 0) / 3600
@@ -22,7 +22,15 @@ def _carga(a, reposo, maximo):
         umbral = reposo + 0.85 * (maximo - reposo)
         intensidad = min(1.3, max(0.2, (a["pulso"] - reposo) / (umbral - reposo)))
         return round(h * 100 * intensidad**2)
+    if vatios and ftp:
+        return round(h * 100 * min(1.3, vatios[0] / ftp)**2)
     return round(h * (25 if familia(a["deporte"]) in ("suave", "caminar") else 45))
+
+
+def _ftp_de(aj, dia):
+    """El FTP con el que se salió ese día. El que se pone hoy, tras una prueba, vale desde mañana."""
+    h = aj.get("ftps") or [["", aj.get("ftp")]]
+    return next((w for d, w in reversed(h) if d < dia), h[0][1])
 
 
 def _suyo(de, origenes, dura, km):
@@ -43,7 +51,7 @@ def todo():
             "SELECT fuente,id,latidos,fin,metros FROM detalle WHERE latidos IS NOT NULL AND latidos<>'{}'")}
         vatios = {(r[0], r[1]): (json.loads(r[2]), r[3], r[4]) for r in c.execute(
             "SELECT fuente,id,potencia,fin,metros FROM detalle WHERE latidos IS NOT NULL AND potencia<>'null'")}
-        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','plan','semanas','molestia','habitos','rodillo','ftp','equipo')")}
+        aj = {r[0]: json.loads(r[1]) for r in c.execute("SELECT clave,valor FROM ajuste WHERE clave IN ('metas','estado','reglas','manda','sueltas','demo','cita','plan','semanas','molestia','habitos','rodillo','ftp','ftps','equipo')")}
         equipo = {r[0]: r[1] for r in c.execute("SELECT id,equipo FROM origen WHERE fuente='strava' AND equipo IS NOT NULL")}
         cambiado = {(r[0], r[1]): json.loads(r[2]) for r in c.execute("SELECT fuente,id,cambios FROM correccion")}
         pruebas = {tuple(r) for r in c.execute("SELECT fuente,id FROM origen WHERE prueba=1")}
@@ -56,14 +64,15 @@ def todo():
     hace90 = (date.today() - timedelta(days=90)).isoformat()
     for a in filas:
         o = json.loads(a["origenes"])
+        dura, km = principal.get(tuple(o[0]), (None, None))      # los kilómetros que llegaron, no los corregidos a mano
+        w = _suyo(vatios, o, dura, km or a["km"]) if familia(a["deporte"]) == "bici" else None
         acts.append({"id": a["id"], "t": a["inicio"][:16], "s": a["deporte"], "f": familia(a["deporte"]),
                      "n": a["nombre"] or "", "m": a["seg"] or 0, "km": a["km"] or 0, "d": round(a["desnivel"] or 0),
                      "c": a["kcal"] or 0, "p": a["pulso"] or 0, "x": a["pulso_max"] or 0,
-                     "l": _carga(a, reposo, maximo), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
-        dura, km = principal.get(tuple(o[0]), (None, None))      # los kilómetros que llegaron, no los corregidos a mano
+                     "l": _carga(a, reposo, maximo, w, _ftp_de(aj, a["inicio"][:10])), "o": o, "q": json.loads(a["dudas"]), "r": bool(a["traza"])})
         if lat := _suyo(latidos, o, dura, km or a["km"]):
             acts[-1]["z"] = _zonas(lat, maximo)
-        if familia(a["deporte"]) == "bici" and (w := _suyo(vatios, o, dura, km or a["km"])):
+        if w:
             acts[-1]["v"] = w
         if g := next((equipo[i] for f, i in o if f == "strava" and i in equipo), None):
             acts[-1]["g"] = g
@@ -85,7 +94,7 @@ def todo():
             "esfuerzos": {k: sorted(esfuerzos[k])[:3] for k in MEDIDAS if k in esfuerzos},
             "recientes": recientes, "pulso": {"reposo": reposo, "max": maximo}, "familias": FAMILIA, "distancia": sorted(CON_DISTANCIA),
             "estado": aj.get("estado", {}), "registros": registros, "reglas": aj.get("reglas", []),
-            "manda": aj.get("manda"), "cita": aj.get("cita"), "plan": aj.get("plan"), "semanas": aj.get("semanas") or [], "molestia": aj.get("molestia"), "habitos": aj.get("habitos") or [], "ftp": aj.get("ftp"), "rodillo": rodillo.estado(aj.get("plan"), aj.get("rodillo")), "equipo": aj.get("equipo", {}), "sueltas": aj.get("sueltas", []),
+            "manda": aj.get("manda"), "cita": aj.get("cita"), "plan": aj.get("plan"), "semanas": aj.get("semanas") or [], "molestia": aj.get("molestia"), "habitos": aj.get("habitos") or [], "ftp": aj.get("ftp"), "ftps": aj.get("ftps") or [], "rodillo": rodillo.estado(aj.get("plan"), aj.get("rodillo")), "equipo": aj.get("equipo", {}), "sueltas": aj.get("sueltas", []),
             "detalles": [revisadas, registros.get("strava", 0)],
             "strava": bool(config.STRAVA_ID and config.STRAVA_SECRETO), "demo": aj.get("demo", False)}
 

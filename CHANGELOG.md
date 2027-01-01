@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.16.0 (01/01/2027)
+
+- En una salida de rodillo que estaba en el plan, la gráfica de potencia enseña lo que pedía cada bloque junto a lo que hiciste.
+- Folgo recuerda desde cuándo vale cada FTP: cada salida se mide con el que tenías ese día y en Récords se ve cómo sube.
+- Las gráficas de rodillo van por minutos, como los bloques del entreno.
+- La ruta virtual se dibuja sola, sin un mapa real debajo que no le corresponde.
+- Una salida con vatios y sin pulso calcula la carga con los vatios; antes solo contaba lo que duró.
+
 ## 1.15.0 (01/01/2027)
 
 - Vatios: la ficha de cada salida en bici con medidor o en rodillo dice la potencia media y lo más que aguantaste en 1, 5, 20 y 60 minutos, también por kilo. En Récords están tus mejores marcas.

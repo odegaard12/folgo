@@ -153,6 +153,7 @@ def preparar():
     bd.guardar("cita", {"nombre": "Media maratón de primavera", "fecha": (hoy + timedelta(days=52)).isoformat(), "km": 21.1, "f": "correr"})
     bd.guardar("plan", _plan(hoy))
     bd.guardar("ftp", 210)
+    bd.guardar("ftps", [["", 195], [(hoy - timedelta(days=110)).isoformat(), 203], [(hoy - timedelta(days=33)).isoformat(), 210]])
     bd.guardar("metas", {"ano": 300})
     bd.guardar("molestia", {"n": "Rodilla derecha", "d": {(hoy - timedelta(days=k)).isoformat(): max(0, min(10, round(1 + k / 9 + az.uniform(-1, 1)))) for k in range(1, 40) if k % 6}})
     bd.guardar("habitos", [{"n": "Movilidad de cadera", "x": "Diez minutos antes de cenar.", "d": sorted((hoy - timedelta(days=k)).isoformat() for k in range(1, 30) if k % 5)}])
