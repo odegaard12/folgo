@@ -153,11 +153,42 @@ def fundir(filas, reglas=None, correcciones=None, manda=None):
     return a
 
 
+VENTANAS = (60, 300, 1200, 3600)
+
+
+def mejores_vatios(t, w):
+    """[media, mejor minuto, mejores 5, 20 y 60 min], en vatios. None si no hay medidor. Un corte largo cuenta como parado."""
+    p = sorted({x: y or 0 for x, y in zip(t, w) if x is not None}.items())       # un aparato puede repetir un segundo
+    if len(p) < 2 or not any(y for _, y in p):
+        return None
+    saltos = sorted(b[0] - a[0] for a, b in zip(p, p[1:]))
+    corte = max(30, 3 * saltos[len(saltos) // 2])
+    energia, movido = [0.0], 0
+    for (a, v), (b, _) in zip(p, p[1:]):
+        vale = b - a if b - a <= corte else 0
+        energia.append(energia[-1] + v * vale)
+        movido += vale
+    sale = [round(energia[-1] / movido)] if movido else [0]
+    for largo in VENTANAS:
+        mejor, j = None, 0
+        for i, (x, _) in enumerate(p):
+            fin = x + largo
+            if fin > p[-1][0]:
+                break
+            while p[j + 1][0] < fin:
+                j += 1
+            (a, _), (b, _) = p[j], p[j + 1]
+            hasta = energia[j] + (energia[j + 1] - energia[j]) * (fin - a) / (b - a)
+            mejor = max(mejor or 0, (hasta - energia[i]) / largo)
+        sale.append(mejor and round(mejor))
+    return sale
+
+
 def _latidos():
-    """Segundos en cada pulsación, y hasta dónde llega cada serie. Una sola vez: así las zonas no obligan a releerlas enteras."""
+    """Segundos en cada pulsación, mejores vatios y hasta dónde llega cada serie. Una sola vez: así las zonas no obligan a releerlas enteras."""
     with bd.abrir() as c:
         nuevas = []
-        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND (latidos IS NULL OR coche IS NULL)"):
+        for r in c.execute("SELECT fuente,id,series FROM detalle WHERE series IS NOT NULL AND (latidos IS NULL OR coche IS NULL OR potencia IS NULL)"):
             s, h = json.loads(r["series"]), {}
             t, p = s.get("time") or [], s.get("heartrate") or []
             for i in range(1, min(len(t), len(p))):
@@ -166,8 +197,8 @@ def _latidos():
                     h[round(p[i])] = h.get(round(p[i]), 0) + dt
             m = [x for x in s.get("distance") or [] if x is not None]
             nuevas.append((json.dumps(h), t[-1] if t else 0, m[-1] - m[0] if m else None,
-                           json.dumps(en_coche(t, s.get("distance") or [])), r["fuente"], r["id"]))
-        c.executemany("UPDATE detalle SET latidos=?,fin=?,metros=?,coche=? WHERE fuente=? AND id=?", nuevas)
+                           json.dumps(en_coche(t, s.get("distance") or [])), json.dumps(mejores_vatios(t, s.get("watts") or [])), r["fuente"], r["id"]))
+        c.executemany("UPDATE detalle SET latidos=?,fin=?,metros=?,coche=?,potencia=? WHERE fuente=? AND id=?", nuevas)
 
 
 def recalcular():

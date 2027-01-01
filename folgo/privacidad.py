@@ -20,7 +20,7 @@ registros        lo que llegó de cada fuente, sin tocar
 ejercicios       series, repeticiones y kilos
 sueno_y_cuerpo   sueño en segundos, pulso en reposo, HRV, pasos y peso por día
 correcciones     lo que cambiaste a mano y tus notas
-detalles         kilómetro a kilómetro y series de pulso, ritmo y altitud (en JSON)
+detalles         kilómetro a kilómetro y series de pulso, ritmo, altitud y vatios (en JSON)
 ajustes.json     objetivos, próxima cita, plan de entreno, molestias, lo de cada día, FTP, reglas de deporte y nombres de tu material
 
 La columna «traza» es la ruta en formato «encoded polyline».

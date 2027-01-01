@@ -21,7 +21,7 @@ import pyzipper
 from .. import bd, config
 from ..deportes import FAMILIA, GENERICO, familia, simple
 from ..rutas import codificar
-from . import fit
+from . import fit, media
 
 MAX_FICHERO = 32 * 2**20       # un entreno larguísimo no pasa de 20 MB
 MAX_TABLA = 600 * 2**20        # las exportaciones traen tablas grandes, que se leen por partes
@@ -105,13 +105,14 @@ def _actividad(utc, deporte, puntos=(), desfase=None, **k):
 def _series(utc, puntos):
     if len(puntos) < 10:
         return None
-    ps = puntos[::max(1, -(-len(puntos) // PUNTOS))]
+    paso = max(1, -(-len(puntos) // PUNTOS))
+    ps = puntos[::paso]
     s = {"time": [round(p[0] - utc) for p in ps]}
-    columnas = {"altitude": lambda p: p[3], "heartrate": lambda p: p[4], "cadence": lambda p: p[5], "watts": lambda p: p[6],
+    columnas = {"altitude": lambda p: p[3], "heartrate": lambda p: p[4], "cadence": lambda p: p[5], "watts": None,
                 "distance": lambda p: p[7], "velocity_smooth": lambda p: p[8],
                 "latlng": lambda p: [round(p[1], 5), round(p[2], 5)] if p[1] is not None and p[2] is not None else None}
     for nombre, saca in columnas.items():
-        vs = [saca(p) for p in ps]
+        vs = [saca(p) for p in ps] if saca else [media([p[6] for p in puntos[i:i + paso]]) for i in range(0, len(puntos), paso)]
         hay = [v for v in vs if v is not None]
         if len(hay) < len(vs) / 3:
             continue

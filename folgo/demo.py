@@ -49,6 +49,11 @@ def _series(seg, km, pulso, pts, az):
     return s
 
 
+def _vatios(n, az):
+    """Una salida con medidor: llano, algún repecho y un rato fuerte en medio."""
+    return [max(0, round(150 + 34 * math.sin(i / n * 29) + (38 if .4 < i / n < .62 else 0) + az.gauss(0, 14))) for i in range(n)]
+
+
 def _plan(hoy):
     """Diez semanas hasta la media: la segunda en marcha, para que se vea lo hecho, lo de hoy y lo que falta."""
     ini = hoy - timedelta(days=hoy.weekday() + 14)
@@ -120,7 +125,7 @@ def preparar():
                     ("1K", 1000, .88), ("5K", 5000, .95), ("10K", 10000, .98), ("15K", 15000, .99)) if m <= km * 1000]
                 parc = [[1000, round(p * az.uniform(.94, 1.06)), pulso + az.randint(-6, 8), az.randint(-9, 9)] for _ in range(int(km))]
                 detalles.append((str(num), json.dumps({"esfuerzos": esf, "parciales": parc}),
-                                 json.dumps(_series(seg, km, pulso, pts, az)) if k < 60 else None))
+                                 json.dumps(_series(seg, km, pulso, pts, az) | ({"watts": _vatios(400, random.Random(num))} if s == "Ride" else {})) if k < 60 else None))
             else:
                 detalles.append((str(num), json.dumps({"esfuerzos": [], "parciales": []}), None))
             if s == "WeightTraining":
@@ -148,6 +153,7 @@ def preparar():
     bd.guardar("cita", {"nombre": "Media maratón de primavera", "fecha": (hoy + timedelta(days=52)).isoformat(), "km": 21.1, "f": "correr"})
     bd.guardar("plan", _plan(hoy))
     bd.guardar("ftp", 210)
+    bd.guardar("metas", {"ano": 300})
     bd.guardar("molestia", {"n": "Rodilla derecha", "d": {(hoy - timedelta(days=k)).isoformat(): max(0, min(10, round(1 + k / 9 + az.uniform(-1, 1)))) for k in range(1, 40) if k % 6}})
     bd.guardar("habitos", [{"n": "Movilidad de cadera", "x": "Diez minutos antes de cenar.", "d": sorted((hoy - timedelta(days=k)).isoformat() for k in range(1, 30) if k % 5)}])
     bd.guardar("equipo", {"g1": ["Azules de rodar", 741.3, True], "g2": ["Verdes de rodar", 512.6, False], "g3": ["Las rápidas", 236.1, False],

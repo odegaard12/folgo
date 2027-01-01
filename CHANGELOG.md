@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.15.0 (01/01/2027)
+
+- Vatios: la ficha de cada salida en bici con medidor o en rodillo dice la potencia media y lo más que aguantaste en 1, 5, 20 y 60 minutos, también por kilo. En Récords están tus mejores marcas.
+- Después de una prueba de FTP, la ficha te propone el nuevo y se pone con un botón, también en intervals.icu. Si en otra salida demuestras más del que tienes puesto, también te lo dice.
+- Si grabas a la vez con el rodillo y con el reloj, la ficha junta los vatios de uno con el pulso del otro.
+- Las rutas virtuales del rodillo ya no salen en el mapa ni en las zonas exploradas: son de sitios donde no has estado.
+- «Primera mitad y segunda» compara vatios y pulso cuando los hay, sin el calentamiento ni la vuelta a la calma.
+- Nuevo objetivo, si lo quieres: horas de deporte en todo el año, y si vas por delante o por detrás.
+
 ## 1.14.0 (30/12/2026)
 
 - El peso se puede apuntar a mano, en Cuerpo: hasta ahora solo llegaba de intervals.icu o de un archivo.

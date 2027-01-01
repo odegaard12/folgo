@@ -145,9 +145,10 @@ def _series_que_faltan(tok):
         estan = {r[0]: r[1] for r in c.execute("SELECT id,total FROM origen WHERE fuente='strava'")}
         # la de un reloj que siguió grabando no sirve: la buena es la de Strava, que ya está recortada
         sirve = lambda x, i, km: x in hay and (x[0] == "strava" or not se_paso(*hay[x], estan[i], km))
-        faltan = [i for r in c.execute("SELECT origenes,km FROM actividad WHERE pulso IS NOT NULL ORDER BY inicio DESC")
+        # la del rodillo se pide siempre: es la que trae los vatios, aunque el pulso venga en la del reloj
+        faltan = [i for r in c.execute("SELECT origenes,km,deporte FROM actividad WHERE pulso IS NOT NULL OR deporte='VirtualRide' ORDER BY inicio DESC")
                   for f, i in json.loads(r[0]) if f == "strava" and i in estan
-                  and not any(sirve(tuple(x), i, r[1]) for x in json.loads(r[0]))]
+                  and ((f, i) not in hay if r[2] == "VirtualRide" else not any(sirve(tuple(x), i, r[1]) for x in json.loads(r[0])))]
     for i in faltan[:SERIES_POR_CICLO]:
         try:
             s, lleno = _series(tok, i)

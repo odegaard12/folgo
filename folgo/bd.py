@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS actividad(
   origenes TEXT NOT NULL, dudas TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS correccion(fuente TEXT, id TEXT, cambios TEXT NOT NULL, PRIMARY KEY(fuente, id));
 CREATE TABLE IF NOT EXISTS detalle(fuente TEXT, id TEXT, resumen TEXT, series TEXT, latidos TEXT, fin INTEGER, metros REAL, coche TEXT,
-  PRIMARY KEY(fuente, id));
+  potencia TEXT, PRIMARY KEY(fuente, id));
 CREATE TABLE IF NOT EXISTS bienestar(
   dia TEXT PRIMARY KEY, sueno INTEGER, ligero INTEGER, profundo INTEGER, rem INTEGER, reposo INTEGER,
   hrv REAL, pasos INTEGER, peso REAL, fondo REAL, fatiga REAL);
@@ -150,8 +150,11 @@ def preparar():
         if "coche" not in [r["name"] for r in c.execute("PRAGMA table_info(detalle)")]:     # bases hasta la 1.7.11
             c.execute("ALTER TABLE detalle ADD COLUMN coche TEXT")
             c.execute("DROP INDEX IF EXISTS detalle_latidos")
+        if "potencia" not in [r["name"] for r in c.execute("PRAGMA table_info(detalle)")]:  # bases hasta la 1.14
+            c.execute("ALTER TABLE detalle ADD COLUMN potencia TEXT")
+            c.execute("DROP INDEX IF EXISTS detalle_latidos")
         # sin esto, abrir el panel leía las series enteras (casi toda la base) para llegar a estas columnas
-        c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos,fin,metros,coche) WHERE latidos IS NOT NULL")
+        c.execute("CREATE INDEX IF NOT EXISTS detalle_latidos ON detalle(fuente,id,latidos,fin,metros,coche,potencia) WHERE latidos IS NOT NULL")
 
 
 def leer(clave, defecto=None):

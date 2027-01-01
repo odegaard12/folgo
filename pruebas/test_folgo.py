@@ -943,6 +943,43 @@ class Novedades11(unittest.TestCase):
             strava._series_que_faltan("x")
         self.assertEqual([k.args[1] for k in g.call_args_list], ["/activities/2/streams"])
 
+    def test_mejores_vatios(self):
+        t = list(range(0, 1501, 5))
+        rampa = [100 + 10 * (x // 60) for x in t]                      # 10 W más cada minuto; el último entero, a 340
+        media, uno, cinco, veinte, hora = unir.mejores_vatios(t, rampa)
+        self.assertEqual((uno, cinco, veinte, hora), (340, 320, 245, None))
+        self.assertAlmostEqual(media, 220, delta=2)
+        self.assertEqual(unir.mejores_vatios([0, 60, 120, 1800, 1860, 1920], [200] * 6)[:3], [200, 200, 80], "un corte largo no suma, y de la media no resta")
+        self.assertEqual(unir.mejores_vatios([0, 1, 2], [None, 200, 200])[0], 100)
+        self.assertEqual(unir.mejores_vatios([0, 60, 60, 120, 90], [200] * 5)[:2], [200, 200], "segundos repetidos o desordenados")
+        for t, w in (([0, 60], [0, 0]), ([], []), ([0], [200]), ([0, 60], [None, None])):
+            self.assertIsNone(unir.mejores_vatios(t, w))
+
+    def test_los_vatios_se_promedian_al_reducir(self):
+        from folgo.fuentes import reducir
+        s = reducir({"time": list(range(2400)), "watts": [100, 300] * 1200, "heartrate": [120] * 2400})
+        self.assertEqual((len(s["time"]), set(s["watts"]), set(s["heartrate"])), (1200, {200}, {120}))
+        self.assertEqual(reducir({"time": [0, 1], "watts": [None, 90]})["watts"], [None, 90])
+
+    def test_rodillo_y_reloj_a_la_vez(self):
+        """El rodillo sube los vatios sin pulso y el reloj el pulso sin vatios: la ficha enseña las dos cosas."""
+        bd.guardar_origen([f("strava", "1", "20:30:00", "VirtualRide", seg=1800, pulso=140, traza="_p~iF~ps|U_ulLnnqC"),
+                           f("strava", "2", "20:31:00", "VirtualRide", seg=1700, km=14, traza="_p~iF~ps|U_ulLnnqC")])
+        unir.recalcular()
+        t = list(range(0, 1700, 10))
+        reloj, rodillo = ({"time": t, "heartrate": [100 + x // 60 for x in t]}, False), ({"time": t, "watts": [165] * len(t)}, False)
+        with mock.patch.object(strava, "_series", side_effect=lambda tok, i: reloj if i == "1" else rodillo) as pide:
+            strava._series_que_faltan("x")
+            strava._series_que_faltan("x")
+        self.assertEqual(pide.call_count, 2, "las dos grabaciones, y una sola vez")
+        unir.recalcular()
+        a, = datos.todo()["acts"]
+        self.assertEqual((a["v"], "z" in a), ([165, 165, 165, 165, None], True))
+        s = datos.detalle(a["id"])["series"]
+        self.assertEqual(s["watts"][0], 165)
+        self.assertEqual(s["heartrate"][:3], [101, 101, 101], "el reloj empezó un minuto antes")
+        self.assertEqual(datos.rutas(), [], "una ruta virtual no se pinta en tu mapa")
+
     def test_una_base_de_la_1_0_se_actualiza_sin_perder_nada(self):
         import sqlite3, tempfile
         from pathlib import Path

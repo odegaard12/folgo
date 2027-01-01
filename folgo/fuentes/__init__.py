@@ -58,4 +58,10 @@ def reducir(s, tope=1200):
     """Una serie de miles de puntos no se ve mejor en pantalla."""
     n = max((len(v) for v in s.values()), default=0)
     paso = max(1, -(-n // tope))
-    return {k: v[::paso] for k, v in s.items() if len(v) == n}
+    return {k: [media(v[i:i + paso]) for i in range(0, n, paso)] if k == "watts" and paso > 1 else v[::paso] for k, v in s.items() if len(v) == n}
+
+
+def media(v):
+    """Los vatios saltan mucho de un segundo a otro: quedarse con uno de cada cuatro falsearía el mejor minuto."""
+    v = [x for x in v if x is not None]
+    return round(sum(v) / len(v)) if v else None
